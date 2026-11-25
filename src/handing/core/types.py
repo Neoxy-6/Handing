@@ -35,8 +35,17 @@ class Arm:
         return bool((self.visibility >= min_visibility).all())
 
 @dataclass(frozen = True)
+class Head:
+    points: np.ndarray  # (3, 2) normalized image coords: nose, the user's left ear, right ear
+    visibility: np.ndarray  # (3,) 0..1
+
+    def seen(self, min_visibility: float = 0.5) -> bool:
+        return bool((self.visibility >= min_visibility).all())
+
+@dataclass(frozen = True)
 class Body:
     timestamp_ms: int
     width: int
     height: int
     arms: dict[str, Arm]  # "left" / "right", the real arm, empty without a person
+    head: Head | None = None

@@ -63,6 +63,15 @@ def draw_reach(frame: np.ndarray, values: dict[str, float]) -> None:
         cv2.rectangle(frame, (x, y), (x + int(bar_w * min(max(v, 0), 1)), y + 12), ARM_COLOR, -1)
         cv2.putText(frame, f"{side} reach {v:.2f}", (x, y - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, ARM_COLOR, 1)
 
+def draw_turn(frame: np.ndarray, value: float, raw: float) -> None:
+    """head turn as a bar from the middle at the top, raw is the offset from straight ahead"""
+    w = frame.shape[1]
+    cx, y, half = w // 2, 40, w // 4
+    cv2.rectangle(frame, (cx - half, y), (cx + half, y + 10), HIDDEN_COLOR, 1)
+    cv2.rectangle(frame, (cx, y), (cx + int(half * value), y + 10), ARM_COLOR, -1)
+    cv2.line(frame, (cx, y - 3), (cx, y + 13), HIDDEN_COLOR, 1)
+    cv2.putText(frame, f"turn {value:+.2f} (head {raw:+.3f})", (cx - half, y + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.5, ARM_COLOR, 1)
+
 FORWARD_COLOR = (60, 60, 255)
 UP_COLOR = (60, 220, 60)
 

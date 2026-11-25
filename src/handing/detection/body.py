@@ -4,9 +4,10 @@ import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
-from handing.core.types import Arm, Body
+from handing.core.types import Arm, Body, Head
 
 ARMS = {"left": (11, 13, 15), "right": (12, 14, 16)}  # shoulder, elbow, wrist
+HEAD = (0, 7, 8)  # nose, left ear, right ear
 
 class BodyLandmarker:
     """one person's arms from the pose model"""
@@ -34,10 +35,12 @@ class BodyLandmarker:
 
         lms, world = result.pose_landmarks[0], result.pose_world_landmarks[0]
         arms = {side: _to_arm(lms, world, ids) for side, ids in ARMS.items()}
+        head = _to_head(lms, HEAD)
         if self.mirrored:
             arms = {"left": arms["right"], "right": arms["left"]}
+            head = Head(head.points[[0, 2, 1]], head.visibility[[0, 2, 1]])
 
-        return Body(timestamp_ms, w, h, arms)
+        return Body(timestamp_ms, w, h, arms, head)
 
     def close(self) -> None:
         self._task.close()
@@ -52,5 +55,11 @@ def _to_arm(lms, world, ids) -> Arm:
     return Arm(
         points = np.array([(lms[i].x, lms[i].y) for i in ids], dtype = np.float32),
         world = np.array([(world[i].x, world[i].y, world[i].z) for i in ids], dtype = np.float32),
+        visibility = np.array([1.0 if lms[i].visibility is None else lms[i].visibility for i in ids], dtype = np.float32),
+    )
+
+def _to_head(lms, ids) -> Head:
+    return Head(
+        points = np.array([(lms[i].x, lms[i].y) for i in ids], dtype = np.float32),
         visibility = np.array([1.0 if lms[i].visibility is None else lms[i].visibility for i in ids], dtype = np.float32),
     )

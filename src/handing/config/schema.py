@@ -13,6 +13,7 @@ APP_MODES = ("standard", "gamepad")
 PAD_BUTTONS = ("A", "B", "X", "Y", "LB", "RB", "BACK", "START", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT")
 PAD_TRIGGERS = ("LT", "RT")
 STICK_MODES = ("always", "gesture", "off")
+VR_INPUTS = ("trigger", "grip", "A", "B", "system")
 
 @dataclass
 class AppConfig:
@@ -106,6 +107,18 @@ def default_bindings() -> dict[str, PadBinding]:
     return {
         "point@left": PadBinding(stick = True),
         "point@right": PadBinding(stick = True),
+    }
+
+@dataclass
+class VrBinding:
+    input: str | None = None  # see VR_INPUTS, sent to the controller of the hand that makes the gesture
+    repeat: bool = False  # press and release every keyboard.repeat_ms while the gesture is held
+
+def default_vr_bindings() -> dict[str, VrBinding]:
+    return {
+        "fist": VrBinding("grip"),
+        "point": VrBinding("trigger"),
+        "peace": VrBinding("A"),
     }
 
 @dataclass
