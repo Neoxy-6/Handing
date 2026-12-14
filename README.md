@@ -33,6 +33,7 @@ You can lean back while you watch videos, scroll Reels or read, and still contro
   | `lock` | Pauses control until you show the unlock gesture. |
 
 - **Gamepad mode.** Both hands become a virtual Xbox controller for any game that supports one. Each palm drives a stick, and gestures hold buttons and triggers, with optional repeat.
+- **VR mode** (experimental). Both arms become SteamVR controllers through VMT, with no headset and no VR controllers. Arm reach toward the camera sets depth, gestures hold the trigger, grip and buttons, and turning your head turns the view.
 - **Left and right hand.** A gesture can do something different on each hand (`fist@left`, `fist@right`), and you can limit control to one hand.
 - **Macros.** Chain key taps, holds, typed text, waits, clicks, moves and scrolls.
 - **Rotation alignment** (optional). Turns poses upright before comparing them, so a gesture still matches when you tilt your hand. Handing warns you when this would merge two of your gestures.
@@ -91,10 +92,52 @@ For gamepad mode, install the extra as well. It opens the ViGEmBus driver instal
 6. No buttons are bound by default, since every game wants its own. `point` is marked stick on both hands.
 7. `Ctrl+Alt+Q` still turns output on and off, and releases every button and stick.
 
-The **defaults** button in settings puts everything back, gesture modes and gamepad buttons included. Recorded gestures and macros stay.
+### VR mode
+
+VR mode is experimental. It lets you play SteamVR games on a normal monitor with only a webcam.
+
+**What you need**
+
+- [SteamVR](https://store.steampowered.com/app/250820/SteamVR/), installed from Steam.
+- [VRto3D](https://github.com/oneup03/VRto3D), a SteamVR driver that acts as a headset and shows the game in a window on your monitor. Install it as its README describes.
+- [Virtual Motion Tracker (VMT)](https://github.com/gpsnmeajp/VirtualMotionTracker/releases), a SteamVR driver for virtual controllers. Run `vmt_manager`, click **Install**, then **Restart SteamVR**. In the **Room Setup** tab, click **Set Room Matrix**. Allow it through the firewall if Windows asks.
+
+**Framing**
+
+Stand back far enough that your **head, shoulders and both elbows** are in view. Handing cannot track your arms without them, and the preview tells you what is missing.
+
+**Steps**
+
+1. Start SteamVR, then Handing.
+2. Click **vr** in the mode switch, or pick it from the tray menu.
+3. Click **calibrate** and follow the text in the preview:
+   1. Face the screen and hold both arms straight out to the sides.
+   2. Turn your head slowly to the right, then to the left, as far as you can while still seeing the screen.
+   
+   Calibration is saved, so you only need it once per person. It still works when you move closer to the camera afterwards.
+4. Press `Ctrl+Alt+Q` to turn output on. Two controllers appear in SteamVR and follow your hands.
+
+**Controls**
+
+| You do | The game gets |
+|---|---|
+| Move your hand | The controller moves. Reaching toward the camera moves it forward. |
+| Turn your hand | The controller turns with your palm. |
+| `fist` | Grip |
+| `point` | Trigger |
+| `peace` | A |
+| Turn your head | The right thumbstick turns left or right. A small turn does nothing, and a larger turn turns faster. Face the screen again to stop. |
+
+Each hand presses on its own controller. Select a gesture and click **edit** to choose its input for each hand: trigger, grip, A, B or system, with optional repeat.
+
+**Settings / vr**
+
+- **shoulders** and **height**: your shoulder width and the height of your shoulders above the floor, in meters. They set the scale of every move.
+- **arms** and **head turn**: calibration fills these in. You can also type them in yourself. Set all four arm values to 0 to calibrate again.
+- **port**: where VMT listens. Keep 39570 unless you changed it in VMT.
+
+When output is off, the controllers stay where they are and every input is released.
+
+The **defaults** button in settings puts everything back, gesture modes, gamepad buttons and VR inputs included, and clears the VR calibration. Recorded gestures and macros stay.
 
 Settings are saved in `%APPDATA%\Handing\config.yaml`, and your gesture samples in `%APPDATA%\Handing\gestures.npz`.
-
-## Future Outlook
-
-- **VR mode.** Both hands become SteamVR controllers through VMT. It works without a headset by using SteamVR's null driver.
