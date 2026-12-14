@@ -3,21 +3,19 @@ import numpy as np
 from handing.config.schema import ArmSize
 from handing.core.types import Body
 from handing.filtering.one_euro import OneEuro
+from handing.vr.space import shoulders
 
 SIDES = ("left", "right")
 
 def segments(body: Body, side: str) -> tuple[float, float] | None:
-    """upper arm and forearm as seen in the picture, in shoulder widths, None when not fully seen"""
-    if len(body.arms) < 2 or not all(arm.seen() for arm in body.arms.values()):
+    """upper arm and forearm as seen in the picture, in shoulder widths, None unless this arm and both shoulders are seen"""
+    arm = body.arms.get(side)
+    span = shoulders(body)
+    if arm is None or not arm.seen() or span is None:
         return None
 
-    scale = np.array([body.width, body.height], np.float32)
-    shoulders = [body.arms[s].points[0] * scale for s in SIDES]
-    width = float(np.linalg.norm(shoulders[0] - shoulders[1]))
-    if width < 1:
-        return None
-
-    s, e, w = body.arms[side].points * scale
+    width = span[1]
+    s, e, w = arm.points * np.array([body.width, body.height], np.float32)
 
     return float(np.linalg.norm(e - s)) / width, float(np.linalg.norm(w - e)) / width
 

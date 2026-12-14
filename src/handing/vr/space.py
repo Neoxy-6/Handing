@@ -4,6 +4,17 @@ import numpy as np
 
 from handing.core.types import Body
 
+def shoulders(body: Body, min_visibility: float = 0.5) -> tuple[np.ndarray, float] | None:
+    """midpoint (px) and width (px) of the shoulders, None unless both are seen; the arms below them may be hidden"""
+    if len(body.arms) < 2 or any(body.arms[s].visibility[0] < min_visibility for s in ("left", "right")):
+        return None
+
+    scale = np.array([body.width, body.height], np.float32)
+    left, right = (body.arms[s].points[0] * scale for s in ("left", "right"))
+    width = float(np.linalg.norm(left - right))
+
+    return ((left + right) / 2, width) if width >= 1 else None
+
 @dataclass(frozen = True)
 class Space:
     """room space in meters: x the user's right, y up, z forward toward the camera, origin on the floor under the shoulders"""
@@ -13,16 +24,12 @@ class Space:
 
     def position(self, body: Body, point: np.ndarray, forward: float) -> np.ndarray | None:
         """point: normalized picture coords, forward: meters in front of the shoulders, None without both shoulders"""
-        if len(body.arms) < 2:
+        span = shoulders(body)
+        if span is None:
             return None
 
-        scale = np.array([body.width, body.height], np.float32)
-        left, right = (body.arms[s].points[0] * scale for s in ("left", "right"))
-        width = float(np.linalg.norm(left - right))
-        if width < 1:
-            return None
-
-        dx, dy = (point * scale - (left + right) / 2) / width * self.shoulder_width
+        mid, width = span
+        dx, dy = (point * np.array([body.width, body.height], np.float32) - mid) / width * self.shoulder_width
 
         return np.array([dx if self.mirrored else -dx, self.shoulder_height - dy, forward])
 

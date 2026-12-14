@@ -33,6 +33,7 @@ def input_messages(index: int, held: frozenset[str], stick: tuple[float, float])
     """every input of one controller, released ones too so nothing sticks"""
     msgs = [osc("/VMT/Input/Button", index, b, 0.0, int(name in held)) for name, b in BUTTONS.items()]
     msgs += [osc("/VMT/Input/Trigger", index, t, 0.0, float(name in held)) for name, t in TRIGGERS.items()]
+    msgs += [osc("/VMT/Input/Trigger/Click", index, t, 0.0, int(name in held)) for name, t in TRIGGERS.items()]  # games bound to click ignore the value
     msgs.append(osc("/VMT/Input/Joystick", index, THUMBSTICK, 0.0, float(stick[0]), float(stick[1])))
 
     return msgs

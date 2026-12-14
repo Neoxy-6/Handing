@@ -19,6 +19,8 @@ from handing.vr.mapping import VrMapper, VrState
 from handing.vr.pose import ControllerPose, PoseTracker
 from handing.vr.space import Space
 
+CALIBRATION_WAIT_MS = 10_000  # a calibrate request not started by then is dropped
+
 def framing_hint(body: Body) -> str:
     """what the user must change before vr can track, empty when ready"""
     if not body.arms:
@@ -76,7 +78,7 @@ class VrRunner:
         self.arms_cal: Calibration | None = None
         self.turn_cal: TurnCalibration | None = None
         self.turns: list[float] = []  # head while the arms calibrate, straight ahead
-        self._want_calibration = False
+        self._want_calibration: int | None = None  # when calibrate() was asked, 0 until the next frame
         self.rebuild_control()
 
     def rebuild_control(self) -> None:
@@ -90,8 +92,8 @@ class VrRunner:
             self.head = HeadTurn(vr.head_center, self.mirrored, vr.turn_deadzone, vr.turn_full, vr.turn_curve)
 
     def calibrate(self) -> None:
-        """starts as soon as the whole upper body is in view"""
-        self._want_calibration = True
+        """starts as soon as the whole upper body is in view, gives up after CALIBRATION_WAIT_MS"""
+        self._want_calibration = 0
 
     def step(self) -> VrTick | None:
         """None when the camera gave no frame"""
@@ -106,9 +108,17 @@ class VrRunner:
         hint = framing_hint(body)
         notice = ""
 
-        if self._want_calibration and not hint:
-            self._want_calibration = False
-            self.arms_cal, self.turn_cal, self.turns = Calibration(), None, []
+        if self._want_calibration is not None:
+            waited = hands.timestamp_ms - (self._want_calibration or hands.timestamp_ms)
+            self._want_calibration = self._want_calibration or hands.timestamp_ms
+            if not hint:
+                self._want_calibration = None
+                self.arms_cal, self.turn_cal, self.turns = Calibration(), None, []
+            elif waited > CALIBRATION_WAIT_MS:
+                self._want_calibration = None
+                notice = "calibration canceled: the whole upper body was not in view"
+            else:
+                hint = f"waiting to calibrate, {hint}"
 
         if self.arms_cal or self.turn_cal:
             hint, notice = self._calibrate(body, hint)
@@ -142,7 +152,8 @@ class VrRunner:
 
             return hint or f"face the screen, hold both arms straight out sideways {self.arms_cal.progress if self.arms_cal else 1:.0%}", ""
 
-        self.turn_cal.add(body)
+        if not self.turn_cal.add(body):
+            return hint or "face the camera with head and shoulders in view, the timer waits", ""
         if not self.turn_cal.done:
             return f"turn your head slowly right, then left, as far as you still see the screen {self.turn_cal.progress:.0%}", ""
 

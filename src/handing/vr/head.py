@@ -3,21 +3,18 @@ import numpy as np
 from handing.control.modes.joystick import joystick_speed
 from handing.core.types import Body
 from handing.filtering.one_euro import OneEuro
+from handing.vr.space import shoulders
 
 def turn(body: Body, mirrored: bool) -> float | None:
-    """nose offset from the ear midpoint in shoulder widths, + toward the user's right, None without head and shoulders"""
+    """nose offset from the ear midpoint in shoulder widths, + toward the user's right, None without nose and shoulders;
+    the far ear is hidden on big turns, its estimated position is still used so the turn does not drop out"""
     head = body.head
-    if head is None or len(body.arms) < 2 or not head.seen(0.3):
+    span = shoulders(body)
+    if head is None or span is None or head.visibility[0] < 0.3:
         return None
 
-    scale = np.array([body.width, body.height], np.float32)
-    nose, left_ear, right_ear = head.points * scale
-    shoulders = [body.arms[s].points[0] * scale for s in ("left", "right")]
-    width = float(np.linalg.norm(shoulders[0] - shoulders[1]))
-    if width < 1:
-        return None
-
-    offset = float(nose[0] - (left_ear[0] + right_ear[0]) / 2) / width
+    nose, left_ear, right_ear = head.points * np.array([body.width, body.height], np.float32)
+    offset = float(nose[0] - (left_ear[0] + right_ear[0]) / 2) / span[1]
 
     return offset if mirrored else -offset
 
@@ -38,7 +35,7 @@ class HeadTurn:
         t = turn(body, self.mirrored)
         if t is None:
             self.filter.reset()
-            self.value = 0.0
+            self.value = self.raw = 0.0
             return 0.0
 
         smooth = float(self.filter.update(np.array([t - self.neutral]), body.timestamp_ms)[0])
@@ -55,20 +52,27 @@ class TurnCalibration:
         self.center = center
         self.mirrored = mirrored
         self.duration_ms = duration_ms
-        self.start_ms: int | None = None
         self.extremes = [0.0, 0.0]  # furthest left, furthest right from center
-        self.last_ms = 0
+        self.seen_ms = 0  # time with the head in view, the clock stops while it is not
+        self.last_ms: int | None = None
 
-    def add(self, body: Body) -> None:
-        self.start_ms = body.timestamp_ms if self.start_ms is None else self.start_ms
-        self.last_ms = body.timestamp_ms
+    def add(self, body: Body) -> bool:
+        """False while the head or shoulders are not seen"""
         t = turn(body, self.mirrored)
-        if t is not None:
-            self.extremes = [min(self.extremes[0], t - self.center), max(self.extremes[1], t - self.center)]
+        if t is None:
+            self.last_ms = None
+            return False
+
+        if self.last_ms is not None:
+            self.seen_ms += body.timestamp_ms - self.last_ms
+        self.last_ms = body.timestamp_ms
+        self.extremes = [min(self.extremes[0], t - self.center), max(self.extremes[1], t - self.center)]
+
+        return True
 
     @property
     def progress(self) -> float:
-        return 0.0 if self.start_ms is None else min((self.last_ms - self.start_ms) / self.duration_ms, 1.0)
+        return min(self.seen_ms / self.duration_ms, 1.0)
 
     @property
     def done(self) -> bool:
