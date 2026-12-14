@@ -1,11 +1,12 @@
 import time
 
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from handing.config.schema import Config
 from handing.control.states import State
 from handing.gamepad.runner import GamepadTick
-from handing.gui.style import STATE_COLORS
+from handing.gui.style import STATE_COLORS, caps, set_role
 from handing.vr.runner import VrTick
 
 def pad_text(tick: GamepadTick, swap: bool) -> str:
@@ -19,9 +20,9 @@ def pad_text(tick: GamepadTick, swap: bool) -> str:
     return "  ·  ".join(parts)
 
 def vr_text(tick: VrTick) -> str:
-    """'L grip · R - · turn +0.3', or what to do before tracking starts"""
-    if tick.poses is None:
-        return tick.hint or "-"
+    """'L grip · R - · turn +0.3', or what the user must do first"""
+    if tick.hint or tick.poses is None:
+        return tick.hint[:1].upper() + tick.hint[1:] if tick.hint else "-"  # runner hints are lower case sentences
 
     parts = [f"{side[0].upper()} {' '.join(sorted(held)) or '-'}" for side, held in tick.state.held.items()]
 
@@ -41,10 +42,10 @@ class StatusCard(QFrame):
         self.state.setStyleSheet("font-size: 14px; font-weight: 600;")
         self.gesture = QLabel("-")
         self.gesture.setStyleSheet("font-size: 26px; font-weight: 700;")
-        self.raw = QLabel("no hand")
+        self.raw = QLabel("No hand")
         self.raw.setProperty("role", "muted")
         self.raw.setWordWrap(True)  # vr hints are long
-        self.fps = QLabel("- fps")
+        self.fps = QLabel("- FPS")
         self.fps.setProperty("role", "muted")
         self._last_tick = time.perf_counter()
 
@@ -68,8 +69,19 @@ class StatusCard(QFrame):
             return
 
         self._state = state
-        self.state.setText(state.value)
+        self.state.setText(caps(state.value))
         self.dot.setStyleSheet(f"background: {STATE_COLORS[state]}; border-radius: 5px;")
+
+    def _hint(self, on: bool) -> None:
+        """vr hints are instructions, they stand out from the muted readout and take the big gesture line's room"""
+        role = "hint" if on else "muted"
+        if self.raw.property("role") != role:
+            set_role(self.raw, role)
+            self.gesture.setVisible(not on)
+
+        # word wrapped labels do not grow the card on their own
+        rect = QRect(0, 0, max(self.raw.width(), 100), 1000)
+        self.raw.setMinimumHeight(self.raw.fontMetrics().boundingRect(rect, Qt.TextFlag.TextWordWrap, self.raw.text()).height())
 
     def update_tick(self, tick) -> None:
         self.set_state(tick.status.state)
@@ -81,8 +93,9 @@ class StatusCard(QFrame):
             self.raw.setText(vr_text(tick))
         else:
             pred = tick.prediction
-            self.raw.setText(f"{pred.name}  ·  {pred.confidence:.0%}  ·  {pred.distance:.2f}" if pred else "no hand")
+            self.raw.setText(f"{pred.name}  ·  {pred.confidence:.0%}  ·  {pred.distance:.2f}" if pred else "No hand")
+        self._hint(isinstance(tick, VrTick) and bool(tick.hint))
 
         now = time.perf_counter()
-        self.fps.setText(f"{1 / max(now - self._last_tick, 1e-6):.0f} fps")
+        self.fps.setText(f"{1 / max(now - self._last_tick, 1e-6):.0f} FPS")
         self._last_tick = now

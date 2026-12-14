@@ -24,6 +24,7 @@ class Worker(QThread):
     record_progress = Signal(int)
     record_finished = Signal(str, object, object)  # name, poses, recognition.similarity.Similar | None
     failed = Signal(str)
+    notice = Signal(str)  # something worth telling once, like a stand-in camera
 
     def __init__(self, editor: GestureEditor):
         super().__init__()
@@ -37,6 +38,7 @@ class Worker(QThread):
         self._record_count = 0
         self._poses: list = []
         self._restart = False
+        self._notice = ""
 
     def set_output(self, live: bool) -> None:
         self.estop.set_stopped(not live)
@@ -119,6 +121,10 @@ class Worker(QThread):
 
     def _loop(self, runner: Runner) -> None:
         self.samples_changed.emit(self.editor.counts())
+        notice = runner.capture.camera.notice
+        if notice and notice != self._notice:
+            self.notice.emit(notice)  # once, not again on every settings restart
+        self._notice = notice
 
         while not (self.isInterruptionRequested() or self._restart):
             while not self._jobs.empty():

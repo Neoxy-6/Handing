@@ -48,6 +48,8 @@ def run_dual(cfg, samples: SampleSet) -> None:
     tracker = DualTracker(cfg, Classifier(samples, rec.k, rec.max_distance, rec.align_rotation))
     capture = Capture(cfg, 2)
     capture.open()
+    if capture.camera.notice:
+        print(capture.camera.notice)
 
     try:
         while True:
@@ -72,6 +74,8 @@ def run_gamepad(cfg, estop: EmergencyStop, live: bool) -> None:
     pad = XboxPad(estop) if live else DryPad()
 
     with estop, GamepadRunner(cfg, pad, load_samples()) as runner:
+        if runner.capture.camera.notice:
+            print(runner.capture.camera.notice)
         try:
             while True:
                 tick = runner.step()
@@ -99,6 +103,8 @@ def run_vr(cfg, live: bool) -> None:
     mirrored = cfg.camera.frame_mirrored
 
     with VrRunner(cfg, out, load_samples()) as runner:
+        if runner.capture.camera.notice:
+            print(runner.capture.camera.notice)
         try:
             while True:
                 key = cv2.waitKey(1) & 0xFF
@@ -160,6 +166,8 @@ def main() -> None:
         return run_gamepad(cfg, estop, args.live)
 
     with estop, Runner(cfg, keyboard, mouse, load_samples()) as runner:
+        if runner.capture.camera.notice:
+            print(runner.capture.camera.notice)
         try:
             while True:
                 tick = runner.step()

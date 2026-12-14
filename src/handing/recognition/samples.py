@@ -44,7 +44,7 @@ class SampleSet:
 
     def rename(self, old: str, new: str) -> None:
         if new in self._poses:
-            raise ValueError(f"gesture '{new}' already exists")
+            raise ValueError(f"Gesture '{new}' already exists")
 
         self._poses = {new if k == old else k: v for k, v in self._poses.items()}
 

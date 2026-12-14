@@ -15,7 +15,7 @@ def _section(cls, raw: dict | None, where: str):
     unknown = set(raw) - known
 
     if unknown:
-        raise ValueError(f"unknown key(s) in {where}: {', '.join(sorted(unknown))}")
+        raise ValueError(f"Unknown key(s) in {where}: {', '.join(sorted(unknown))}")
 
     for f in fields(cls):
         if f.name in raw and isinstance(f.type, type) and not _fits(raw[f.name], f.type):
@@ -137,7 +137,7 @@ def from_dict(raw: dict) -> Config:
 
     unknown = set(raw) - {f.name for f in fields(Config)}
     if unknown:
-        raise ValueError(f"unknown section(s): {', '.join(sorted(unknown))}")
+        raise ValueError(f"Unknown section(s): {', '.join(sorted(unknown))}")
 
     return config
 

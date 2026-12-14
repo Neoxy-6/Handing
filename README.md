@@ -64,7 +64,7 @@ For gamepad mode, install the extra as well. It opens the ViGEmBus driver instal
 ## Usage
 
 1. Start Handing. The preview shows the camera image and the hand landmarks.
-2. Press `Ctrl+Alt+Q` to turn output on.
+2. Click **Start** or press `Ctrl+Alt+Q` to turn output on. The button turns red and reads **Stop** while output is on.
 3. The default gestures:
 
    | Gesture | Mode |
@@ -73,21 +73,22 @@ For gamepad mode, install the extra as well. It opens the ViGEmBus driver instal
    | `fist` | Scrolls. |
    | `peace` | Left click. |
 
-4. To make a new gesture, click **add**, name it, and hold the pose while it records. Then click **edit** to choose its mode.
+4. To make a new gesture, click **Add**, name it, and hold the pose while it records. Then click **Edit** to choose its mode.
 5. Minimizing the window hides it to the tray. Closing the window quits Handing.
+6. While the tutorial is on, hovering any button, option or input shows what it does. It is on at first; turn it off in **Settings / General**.
 
 ### Gamepad mode
 
-1. Click **gamepad** in the switch above the status card, or pick it from the tray menu under **mode**. Output turns off while the mode changes.
+1. Click **GAMEPAD** in the switch above the status card, or pick it from the tray menu under **Mode**. Output turns off while the mode changes.
 2. Gamepad mode needs the ViGEmBus driver once. If it is missing, Handing shows the path of its installer.
 3. The preview shows a stick ring for each hand. Move a palm away from its ring's center to push that stick.
-4. Select a gesture and click **edit** to choose, for each hand:
-   - **button**: held while the gesture is, like `RT` or `A`.
-   - **repeat**: press and release the button every `repeat ms` instead of holding it.
-   - **stick**: this gesture drives the stick.
-5. In **settings / gamepad**:
-   - **sticks**: `always` lets a palm in view drive its stick, `gesture` only during gestures marked stick, `off` uses buttons only.
-   - **swap**: the left hand drives the right stick and the other way round.
+4. Select a gesture and click **Edit** to choose, for each hand:
+   - **Button**: held while the gesture is, like `RT` or `A`.
+   - **Repeat**: press and release the button every `repeat ms` instead of holding it.
+   - **Stick**: this gesture drives the stick.
+5. In **Settings / Modes / GAMEPAD**:
+   - **Sticks**: `always` lets a palm in view drive its stick, `gesture` only during gestures marked stick, `off` uses buttons only.
+   - **Swap**: the left hand drives the right stick and the other way round.
    - Center, radius, deadzone and curve tune the feel.
 6. No buttons are bound by default, since every game wants its own. `point` is marked stick on both hands.
 7. `Ctrl+Alt+Q` still turns output on and off, and releases every button and stick.
@@ -104,18 +105,18 @@ VR mode is experimental. It lets you play SteamVR games on a normal monitor with
 
 **Framing**
 
-Stand back far enough that your **head, shoulders and both elbows** are in view. Handing cannot track your arms without them, and the preview tells you what is missing.
+Stand back far enough that your **head, shoulders and both elbows** are in view. Handing cannot track your arms without them, and the status card tells you what is missing.
 
 **Steps**
 
 1. Start SteamVR, then Handing.
-2. Click **vr** in the mode switch, or pick it from the tray menu.
-3. Click **calibrate** and follow the text in the preview:
+2. Click **VR** in the mode switch, or pick it from the tray menu.
+3. Click **Calibrate** and follow the orange text in the status card:
    1. Face the screen and hold both arms straight out to the sides.
    2. Turn your head slowly to the right, then to the left, as far as you can while still seeing the screen.
    
-   Calibration is saved, so you only need it once per person. It still works when you move closer to the camera afterwards.
-4. Press `Ctrl+Alt+Q` to turn output on. Two controllers appear in SteamVR and follow your hands.
+   Calibration is saved, so you only need it once per person. The button reads **Recalibrate** after that. It still works when you move closer to the camera afterwards.
+4. Click **Start** or press `Ctrl+Alt+Q` to turn output on. Two controllers appear in SteamVR and follow your hands.
 
 **Controls**
 
@@ -128,16 +129,16 @@ Stand back far enough that your **head, shoulders and both elbows** are in view.
 | `peace` | A |
 | Turn your head | The right thumbstick turns left or right. A small turn does nothing, and a larger turn turns faster. Face the screen again to stop. |
 
-Each hand presses on its own controller. Select a gesture and click **edit** to choose its input for each hand: trigger, grip, A, B or system, with optional repeat.
+Each hand presses on its own controller. Select a gesture and click **Edit** to choose its input for each hand: trigger, grip, A, B or system, with optional repeat.
 
-**Settings / vr**
+**Settings / Modes / VR**
 
-- **shoulders** and **height**: your shoulder width and the height of your shoulders above the floor, in meters. They set the scale of every move.
-- **arms** and **head turn**: calibration fills these in. You can also type them in yourself. Set all four arm values to 0 to calibrate again.
-- **port**: where VMT listens. Keep 39570 unless you changed it in VMT.
+- **Shoulders** and **Height**: your shoulder width and the height of your shoulders above the floor, in meters. They set the scale of every move.
+- **Arms** and **Head Turn**: calibration fills these in. You can also type them in yourself. Set all four arm values to 0 to calibrate again.
+- **Port**: where VMT listens. Keep 39570 unless you changed it in VMT.
 
 When output is off, the controllers stay where they are and every input is released.
 
-The **defaults** button in settings puts everything back, gesture modes, gamepad buttons and VR inputs included, and clears the VR calibration. Recorded gestures and macros stay.
+The **Defaults** button in settings puts everything back, gesture modes, gamepad buttons and VR inputs included, and clears the VR calibration. Recorded gestures and macros stay.
 
 Settings are saved in `%APPDATA%\Handing\config.yaml`, and your gesture samples in `%APPDATA%\Handing\gestures.npz`.

@@ -26,7 +26,7 @@ def _point(kind: str, value) -> tuple[int, int]:
 
 def parse_step(raw: dict) -> Step:
     if not isinstance(raw, dict) or len(raw) != 1:
-        raise ValueError(f"macro step must have exactly one key: {raw}")
+        raise ValueError(f"Macro step must have exactly one key: {raw}")
 
     kind, value = next(iter(raw.items()))
 
@@ -34,7 +34,7 @@ def parse_step(raw: dict) -> Step:
         keyboard.parse(str(value))
     elif kind in BUTTON_STEPS:
         if value not in BUTTONS:
-            raise ValueError(f"unknown mouse button '{value}'")
+            raise ValueError(f"Unknown mouse button '{value}'")
     elif kind in POINT_STEPS:
         value = _point(kind, value)
     elif kind == "scroll":
@@ -45,7 +45,7 @@ def parse_step(raw: dict) -> Step:
     elif kind == "type":
         value = str(value)
     else:
-        raise ValueError(f"unknown macro step '{kind}'")
+        raise ValueError(f"Unknown macro step '{kind}'")
 
     return Step(kind, value)
 
@@ -59,7 +59,7 @@ def parse_click(action: str) -> tuple[str, int] | None:
         return None
 
     if button not in BUTTONS:
-        raise ValueError(f"unknown mouse button '{button}' in '{action}'")
+        raise ValueError(f"Unknown mouse button '{button}' in '{action}'")
 
     return button, CLICKS[kind]
 
@@ -67,7 +67,7 @@ def check_action(action: str, macros: dict[str, list[Step]]) -> None:
     """raise ValueError if the action cannot run"""
     if action.startswith(MACRO_PREFIX):
         if action[len(MACRO_PREFIX):] not in macros:
-            raise ValueError(f"unknown macro in '{action}'")
+            raise ValueError(f"Unknown macro in '{action}'")
     elif parse_click(action) is None:
         keyboard.parse(action)
 

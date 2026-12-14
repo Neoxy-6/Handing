@@ -11,7 +11,7 @@ HAND = [
     (12, 44, 42, 31),  # palm
 ]
 HAND_SIZE = (54, 75)
-APP_COLOR = "#00a2e8"
+APP_COLOR = "#c6ad9f"  # style.ACCENT
 MARGIN = 0.08  # share of the icon left empty on each side
 
 def paint(painter: QPainter, size: int, color: str, badge: str | None = None) -> None:

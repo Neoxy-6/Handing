@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from handing.config import loader
 from handing.core import paths
+from handing.gui.help import HelpTips
 from handing.gui.main_window import MainWindow
 from handing.gui.overlay import Overlay
 from handing.gui.style import SHEET
@@ -45,7 +46,9 @@ def main() -> int:
         return 1
 
     worker = Worker(GestureEditor(load_samples(), cfg, paths.user_gestures()))
-    window = MainWindow(worker)
+    tips = HelpTips(cfg.ui.help)
+    app.installEventFilter(tips)
+    window = MainWindow(worker, tips)
     tray = Tray(window, worker)
     tray.show()
     window.quit_requested.connect(tray.quit)

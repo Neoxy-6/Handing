@@ -11,7 +11,7 @@ class RecordDialog(QDialog):
 
     def __init__(self, worker: Worker, name: str, count: int = SAMPLES, parent = None):
         super().__init__(parent)
-        self.setWindowTitle(f"record '{name}'")
+        self.setWindowTitle(f"Record '{name}'")
         self.worker = worker
         self.name = name
         self.count = count
@@ -23,12 +23,12 @@ class RecordDialog(QDialog):
         self.message.setStyleSheet("font-size: 20px;")
         self.bar = QProgressBar()
         self.bar.setRange(0, count)
-        cancel = QPushButton("cancel")
+        cancel = QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.message)
-        layout.addWidget(QLabel("hold the gesture, move and turn your hand a little for variety"))
+        layout.addWidget(QLabel("Hold the gesture, move and turn your hand a little for variety"))
         layout.addWidget(self.bar)
         layout.addWidget(cancel)
 
@@ -41,7 +41,7 @@ class RecordDialog(QDialog):
         self._show_left()
 
     def _show_left(self) -> None:
-        self.message.setText(f"get ready... {self._left}")
+        self.message.setText(f"Get ready... {self._left}")
 
     def _countdown(self) -> None:
         self._left -= 1
@@ -51,7 +51,7 @@ class RecordDialog(QDialog):
 
         self._timer.stop()
         self._started = True
-        self.message.setText("recording")
+        self.message.setText("Recording")
         self.worker.record(self.name, self.count)
 
     def _finished(self, name: str, poses: list, similar) -> None:
@@ -73,9 +73,9 @@ class RecordDialog(QDialog):
             f"{similar.ratio:.0%} of the new samples match '{similar.name}' (median distance {similar.distance:.2f})\n\n"
             "Keep anyway?"
         )
-        box = QMessageBox(QMessageBox.Icon.Warning, "similar gesture", text, parent = self)
-        keep = box.addButton("keep", QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("discard", QMessageBox.ButtonRole.RejectRole)
+        box = QMessageBox(QMessageBox.Icon.Warning, "Similar Gesture", text, parent = self)
+        keep = box.addButton("Keep", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Discard", QMessageBox.ButtonRole.RejectRole)
         box.exec()
 
         return box.clickedButton() is keep

@@ -6,12 +6,14 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHeaderView, QInputDialog, QL
 from handing.config.keys import SIDES, resolve, split_key, variants
 from handing.config.lint import new_warnings
 from handing.config.schema import STYLED
+from handing.gui.help import ALWAYS
 from handing.gui.gesture_settings import GestureSettings
 from handing.gui.pad_binding_dialog import PadBindingDialog
 from handing.gui.record_dialog import RecordDialog
 from handing.gui.vr_binding_dialog import VrBindingDialog
 from handing.gui.worker import Worker
 from handing.pipeline.gesture_editor import check_name
+from handing.gui.style import caps
 
 def mode_summary(gestures: dict, name: str) -> str:
     """'mouse-relative · L trigger' for a gesture with a left hand override"""
@@ -19,7 +21,7 @@ def mode_summary(gestures: dict, name: str) -> str:
     for key in sorted(variants(gestures, name), key = lambda k: ("any", "left", "right").index(split_key(k)[1])):
         hand = split_key(key)[1]
         g = gestures[key]
-        mode = f"{g.mode}-{g.style}" if g.mode in STYLED else g.mode
+        mode = f"{caps(g.mode)}-{caps(g.style)}" if g.mode in STYLED else caps(g.mode)
         parts.append(mode if hand == "any" else f"{hand[0].upper()} {mode}")
 
     return "  ·  ".join(parts) or "-"
@@ -34,7 +36,7 @@ def binding_text(bindings: dict, name: str, side: str) -> str:
     if binding.button:
         parts.append(f"{binding.button} ↻" if binding.repeat else binding.button)
     if binding.stick:
-        parts.append("stick")
+        parts.append("Stick")
 
     return " + ".join(parts)
 
@@ -44,7 +46,7 @@ def vr_text(bindings: dict, name: str, side: str) -> str:
     if binding is None:
         return "-"
 
-    return f"{binding.input} ↻" if binding.repeat else binding.input
+    return f"{caps(binding.input)} ↻" if binding.repeat else caps(binding.input)
 
 class GestureList(QTreeWidget):
     """flat list the user can reorder by dragging"""
@@ -85,20 +87,22 @@ class GesturePanel(QFrame):
         self.list.setUniformRowHeights(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.list.setProperty(ALWAYS, True)  # sample counts and cut off cells
         self.list.header().setStretchLastSection(False)
 
         buttons = QGridLayout()
         buttons.setSpacing(6)
         self.needs_selection: list[QPushButton] = []
-        for text, slot, row, col, span, role, per_gesture in [
-            ("add", self.add, 0, 0, 2, "primary", False),
-            ("edit", self.settings, 1, 0, 1, "", True),
-            ("record", self.record_more, 1, 1, 1, "", True),
-            ("rename", self.rename, 2, 0, 1, "", True),
-            ("delete", self.delete, 2, 1, 1, "", True),
+        for text, slot, row, col, span, role, per_gesture, tip in [
+            ("add", self.add, 0, 0, 2, "primary", False, "Name a new gesture and record samples of it"),
+            ("edit", self.settings, 1, 0, 1, "", True, "What the selected gesture does in this mode, double-click a row does the same"),
+            ("record", self.record_more, 1, 1, 1, "", True, "Record more samples when the gesture is often missed or mixed up"),
+            ("rename", self.rename, 2, 0, 1, "", True, "Rename the selected gesture, its settings move with it"),
+            ("delete", self.delete, 2, 1, 1, "", True, "Delete the selected gesture and all its samples"),
         ]:
-            button = QPushButton(text)
+            button = QPushButton(caps(text))
             button.setProperty("role", role)
+            button.setToolTip(tip)
             button.clicked.connect(slot)
             buttons.addWidget(button, row, col, 1, span)
             if per_gesture:
@@ -140,7 +144,7 @@ class GesturePanel(QFrame):
                 cells = [mode_summary(cfg.gestures, name)]
             item = QTreeWidgetItem([name, *cells])
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)  # dropping onto a row would nest it
-            item.setToolTip(0, f"{n} samples")
+            item.setToolTip(0, f"{n} samples, drag to reorder")
             for col in range(1, len(cells) + 1):
                 item.setToolTip(col, item.text(col))
             self.list.addTopLevelItem(item)
@@ -150,7 +154,7 @@ class GesturePanel(QFrame):
     def _set_columns(self, labels: list[str]) -> None:
         """name column fits its text, the rest share the width"""
         self.list.setColumnCount(len(labels))  # header labels alone never drop a column
-        self.list.setHeaderLabels(labels)
+        self.list.setHeaderLabels([caps(label) for label in labels])
         header = self.list.header()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         for col in range(1, len(labels)):
@@ -166,7 +170,7 @@ class GesturePanel(QFrame):
         return self.names[row] if 0 <= row < len(self.names) else None
 
     def ask_name(self, title: str, text: str = "") -> str | None:
-        name, ok = QInputDialog.getText(self, title, "gesture name", text = text)
+        name, ok = QInputDialog.getText(self, title, "Gesture name", text = text)
         if not ok:
             return None
 
@@ -200,7 +204,7 @@ class GesturePanel(QFrame):
             self.worker.configure(dialog.key(), dialog.result_gesture())
 
     def add(self) -> None:
-        name = self.ask_name("add gesture")
+        name = self.ask_name("Add Gesture")
         if name:
             RecordDialog(self.worker, name, parent = self).exec()
 
@@ -211,7 +215,7 @@ class GesturePanel(QFrame):
 
     def rename(self) -> None:
         old = self.selected()
-        new = old and self.ask_name("rename gesture", old)
+        new = old and self.ask_name("Rename Gesture", old)
         if new:
             self.worker.rename(old, new)
 
@@ -226,9 +230,9 @@ class GesturePanel(QFrame):
             after.gestures.pop(key)
 
         warnings = new_warnings(cfg, after, self.names, [n for n in self.names if n != name])
-        text = f"delete '{name}' and all its samples?"
+        text = f"Delete '{name}' and all its samples?"
         if warnings:
             text += "\n\n" + "\n".join(f"- {w}" for w in warnings)
 
-        if QMessageBox.question(self, "delete gesture", text) == QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, "Delete Gesture", text) == QMessageBox.StandardButton.Yes:
             self.worker.delete(name)

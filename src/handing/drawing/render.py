@@ -5,8 +5,9 @@ from mediapipe.tasks.python.vision import HandLandmarksConnections
 from handing.core.types import Body, HandFrame
 
 CONNECTIONS = [(c.start, c.end) for c in HandLandmarksConnections.HAND_CONNECTIONS]
-LINE_COLOR = (0, 200, 0)
-POINT_COLOR = (0, 0, 255)
+# bgr, colors of the gui palette (gui.style) so the preview matches the window
+LINE_COLOR = (159, 173, 198)  # accent
+POINT_COLOR = (251, 197, 121)  # glow
 
 def draw_skeleton(frame: np.ndarray, pts: np.ndarray) -> None:
     """pts: (21, 2) pixel coords"""
@@ -31,8 +32,8 @@ def draw_hands(frame: np.ndarray, hand_frame: HandFrame) -> np.ndarray:
 
     return frame
 
-ARM_COLOR = (255, 170, 40)
-HIDDEN_COLOR = (90, 90, 90)  # joints the pose model is unsure about
+ARM_COLOR = (251, 197, 121)
+HIDDEN_COLOR = (106, 109, 119)  # joints the pose model is unsure about
 
 def draw_arms(frame: np.ndarray, body: Body, min_visibility: float = 0.5) -> None:
     """shoulder -> elbow -> wrist per arm, grey where a joint is not seen"""
@@ -72,8 +73,8 @@ def draw_turn(frame: np.ndarray, value: float, raw: float) -> None:
     cv2.line(frame, (cx, y - 3), (cx, y + 13), HIDDEN_COLOR, 1)
     cv2.putText(frame, f"turn {value:+.2f} (head {raw:+.3f})", (cx - half, y + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.5, ARM_COLOR, 1)
 
-FORWARD_COLOR = (60, 60, 255)
-UP_COLOR = (60, 220, 60)
+FORWARD_COLOR = (134, 140, 217)  # danger
+UP_COLOR = (180, 200, 183)  # go
 
 def draw_controller(frame: np.ndarray, origin: np.ndarray, forward: np.ndarray, up: np.ndarray, mirrored: bool, length: int = 60) -> None:
     """controller axes from origin (px): forward red, up green, seen from the camera so depth is dropped"""
@@ -83,8 +84,8 @@ def draw_controller(frame: np.ndarray, origin: np.ndarray, forward: np.ndarray, 
         tip = o + (np.array([v[0] if mirrored else -v[0], -v[1]]) * length).astype(int)
         cv2.arrowedLine(frame, tuple(o), tuple(tip), color, 2, cv2.LINE_AA, tipLength = 0.25)
 
-STICK_COLOR = (230, 160, 60)
-IDLE_STICK_COLOR = (110, 90, 70)  # a gamepad stick nobody drives right now
+STICK_COLOR = (251, 197, 121)
+IDLE_STICK_COLOR = (136, 139, 150)  # a gamepad stick nobody drives right now
 
 def draw_stick(frame: np.ndarray, center: np.ndarray, radius: float, deadzone: float, hand_point: np.ndarray | None, color = STICK_COLOR) -> None:
     """joystick guide: outer ring, deadzone ring, line from the center to the hand"""
@@ -96,10 +97,10 @@ def draw_stick(frame: np.ndarray, center: np.ndarray, radius: float, deadzone: f
     if hand_point is not None:
         cv2.line(frame, c, tuple(hand_point.astype(int)), color, 2, cv2.LINE_AA)
 
-HINT_COLOR = (0, 0, 255)
+HINT_COLOR = (109, 184, 232)  # cli key hints
 
 def draw_vr(frame: np.ndarray, tick, mirrored: bool) -> np.ndarray:
-    """arms, reach and turn bars, controller axes at the wrists and the hint, for a vr.runner.VrTick"""
+    """arms, reach and turn bars and controller axes at the wrists for a vr.runner.VrTick, the hint is shown as text elsewhere"""
     draw_arms(frame, tick.body)
     if tick.poses is not None:
         draw_reach(frame, tick.reach)
@@ -108,8 +109,5 @@ def draw_vr(frame: np.ndarray, tick, mirrored: bool) -> np.ndarray:
             if pose.tracked:
                 wrist = tick.body.arms[side].points[2] * (tick.body.width, tick.body.height)
                 draw_controller(frame, wrist, pose.forward, pose.up, mirrored)
-
-    if tick.hint:
-        cv2.putText(frame, tick.hint, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.55, HINT_COLOR, 2, cv2.LINE_AA)
 
     return frame

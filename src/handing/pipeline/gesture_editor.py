@@ -11,7 +11,7 @@ from handing.recognition.samples import SampleSet
 def check_name(name: str, existing: list[str]) -> str | None:
     """return an error message, or None when the name is usable"""
     if not name.strip():
-        return "name is empty"
+        return "Name is empty"
     if SEP in name:
         return f"'{SEP}' is not allowed in names"
     if name == UNKNOWN:

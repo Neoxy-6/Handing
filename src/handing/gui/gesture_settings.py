@@ -1,5 +1,6 @@
 import copy
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
     QLabel, QMessageBox, QStackedWidget, QVBoxLayout, QWidget,
@@ -11,27 +12,31 @@ from handing.config.schema import CONTROL_HANDS, DIRECTIONS, MODES, POINTED, POI
 from handing.config.validate import validate
 from handing.gui.action_edit import ActionEdit
 from handing.gui.confirm import confirm_warnings
+from handing.gui.style import caps, fill, pick
 from handing.output.macro import parse_macro
 
 NONE = "(none)"
-NONE_HINTS = {
-    "any": "recognized, but does nothing",
-    "side": "no override, this hand uses the 'any' setting",
+NONE_TIPS = {
+    "any": "Recognized, but does nothing",
+    "side": "No override, this hand uses the 'any' setting",
+}
+MODE_TIPS = {
+    "mouse": "Moves the cursor; speed and stick settings are in Settings > Modes > STANDARD",
+    "drag": "Moves the cursor with the left button held, lets go when the gesture ends",
+    "scroll": "Moving the hand up or down scrolls",
+    "lock": "Locks control until the unlock gesture is held",
+    "trigger": "Moving the hand left, right, up or down from where the gesture started runs that direction's action once",
+    "action": "Runs a key, a key combo or a macro when the gesture starts",
 }
 STYLE_TIPS = {
-    "mouse": "relative: follows hand movement / joystick: distance from the stick center sets the speed",
-}
-HINTS = {
-    "mouse": "moves the cursor\nspeed and stick settings are in settings > standard",
-    "drag": "moves the cursor with the left button held\nlets go when the gesture ends",
-    "lock": "locks control until the unlock gesture is held",
+    "mouse": "Relative: follows hand movement / joystick: distance from the stick center sets the speed",
 }
 
 def form_page(*rows) -> QWidget:
     page = QWidget()
     form = QFormLayout(page)
     for label, widget in rows:
-        form.addRow(label, widget)
+        form.addRow(caps(label), widget)
 
     return page
 
@@ -47,26 +52,28 @@ class GestureSettings(QDialog):
 
     def __init__(self, cfg: Config, name: str, gesture_names: list[str], parent = None):
         super().__init__(parent)
-        self.setWindowTitle(f"settings: {name}")
+        self.setWindowTitle(f"Settings: {name}")
         self.cfg = cfg
         self.name = name
         self.gesture_names = gesture_names
         macros = {n: parse_macro(steps) for n, steps in cfg.macros.items()}
 
         self.hand = QComboBox()
-        self.hand.addItems(CONTROL_HANDS)
+        fill(self.hand, CONTROL_HANDS)
         control = cfg.detection.control_hand
         for i, hand in enumerate(CONTROL_HANDS):
             if control != "any" and hand not in ("any", control):
                 self.hand.model().item(i).setEnabled(False)  # that hand never controls
 
-        self.none_hint = QLabel(NONE_HINTS["any"])
+        self.hand.setToolTip("Any: both hands; left / right: only that hand, overrides 'any'")
         self.mode = QComboBox()
         self.style = QComboBox()
         self.point = QComboBox()
-        self.point.addItems(POINTS)
-        self.point.setToolTip("palm: center of the palm, steady / index: index finger tip, finer but shakier")
-        self.mode.addItems([NONE, *MODES])
+        fill(self.point, POINTS)
+        self.point.setToolTip("Palm: center of the palm, steady / index: index finger tip, finer but shakier")
+        fill(self.mode, [NONE, *MODES])
+        for i, mode in enumerate(MODES, 1):
+            self.mode.setItemData(i, MODE_TIPS[mode], Qt.ItemDataRole.ToolTipRole)
         if not cfg.safety.lock:
             self.mode.model().item(1 + MODES.index("lock")).setEnabled(False)  # locking is off in settings
         self.pages = QStackedWidget()
@@ -74,7 +81,10 @@ class GestureSettings(QDialog):
         self.threshold = spin(0.05, 0.5, 0.01)
         self.directions = {d: ActionEdit(macros) for d in DIRECTIONS}
         self.action = ActionEdit(macros, optional = False)
-        self.repeat = QCheckBox("repeat")
+        self.repeat = QCheckBox("Repeat")
+        self.sensitivity.setToolTip("Scroll speed, higher scrolls farther per move")
+        self.threshold.setToolTip("How far the hand must move, share of the frame width")
+        self.repeat.setToolTip("Run again every repeat ms while held, set in Settings > Gestures > Repeat ms")
 
         for mode in (NONE, *MODES):
             if mode == "scroll":
@@ -83,10 +93,8 @@ class GestureSettings(QDialog):
                 page = form_page(("threshold", self.threshold), *self.directions.items())
             elif mode == "action":
                 page = form_page(("action", self.action), ("", self.repeat))
-            elif mode == NONE:
-                page = form_page(("", self.none_hint))
             else:
-                page = form_page(("", QLabel(HINTS[mode])))
+                page = form_page()  # nothing to set, the mode tooltip explains it
             self.pages.addWidget(page)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -99,37 +107,42 @@ class GestureSettings(QDialog):
         layout.addWidget(buttons)
 
         self.mode.currentIndexChanged.connect(self.pages.setCurrentIndex)
-        self.mode.currentTextChanged.connect(self._sync_style)
-        self.mode.currentTextChanged.connect(lambda mode: self.point.setEnabled(mode in POINTED))
-        self.hand.currentTextChanged.connect(self._load_hand)
+        self.mode.currentIndexChanged.connect(lambda _: self._mode_tip(self.mode.currentData()))
+        self.mode.currentIndexChanged.connect(lambda _: self._sync_style(self.mode.currentData()))
+        self.mode.currentIndexChanged.connect(lambda _: self.point.setEnabled(self.mode.currentData() in POINTED))
+        self.hand.currentIndexChanged.connect(lambda _: self._load_hand(self.hand.currentData()))
         self._load_hand("any")
 
     def key(self) -> str:
-        return make_key(self.name, self.hand.currentText())
+        return make_key(self.name, self.hand.currentData())
+
+    def _mode_tip(self, mode: str) -> None:
+        self.mode.setToolTip(MODE_TIPS.get(mode) or NONE_TIPS["any" if self.hand.currentData() == "any" else "side"])
 
     def _load_hand(self, hand: str) -> None:
-        self.none_hint.setText(NONE_HINTS["any" if hand == "any" else "side"])
+        self.mode.setItemData(0, NONE_TIPS["any" if hand == "any" else "side"], Qt.ItemDataRole.ToolTipRole)
         self._load(self.cfg.gestures.get(self.key()) or GestureConfig(NONE))
 
     def _sync_style(self, mode: str, keep: str | None = None) -> None:
         """offer the styles this mode supports, keep the choice when it still fits"""
         styles = STYLES_FOR.get(mode, ())
-        current = keep or self.style.currentText()
+        current = keep or self.style.currentData()
 
         self.style.blockSignals(True)
         self.style.clear()
-        self.style.addItems(styles)
+        fill(self.style, styles)
         if styles:
-            self.style.setCurrentText(current if current in styles else styles[0])
+            pick(self.style, current if current in styles else styles[0])
         self.style.blockSignals(False)
 
         self.style.setEnabled(bool(styles))
         self.style.setToolTip(STYLE_TIPS.get(mode, ""))
 
     def _load(self, g: GestureConfig) -> None:
-        self.mode.setCurrentText(g.mode)
+        pick(self.mode, g.mode)
+        self._mode_tip(g.mode)
         self._sync_style(g.mode, g.style)
-        self.point.setCurrentText(g.point)
+        pick(self.point, g.point)
         self.point.setEnabled(g.mode in POINTED)
         self.pages.setCurrentIndex(self.mode.currentIndex())
         self.sensitivity.setValue(g.sensitivity)
@@ -140,15 +153,15 @@ class GestureSettings(QDialog):
         self.repeat.setChecked(g.repeat)
 
     def result_gesture(self) -> GestureConfig | None:
-        mode = self.mode.currentText()
+        mode = self.mode.currentData()
         if mode == NONE:
             return None
 
         g = GestureConfig(mode)
         if mode in STYLES_FOR:
-            g.style = self.style.currentText()
+            g.style = self.style.currentData()
         if mode in POINTED:
-            g.point = self.point.currentText()
+            g.point = self.point.currentData()
         if mode == "scroll":
             g.sensitivity = self.sensitivity.value()
         elif mode == "trigger":
@@ -162,14 +175,14 @@ class GestureSettings(QDialog):
         return g
 
     def _error(self) -> str | None:
-        mode = self.mode.currentText()
+        mode = self.mode.currentData()
         if mode == "action":
             return self.action.error()
 
         if mode == "trigger":
             errors = [e.error() for e in self.directions.values()]
             if not any(e.action() for e in self.directions.values()):
-                return "set at least one direction"
+                return "Set at least one direction"
             return next((e for e in errors if e), None)
 
         return None

@@ -4,10 +4,10 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from handing.config.schema import APP_MODES
 from handing.control.states import State
 from handing.gui.icon import state_icon
-from handing.gui.style import DANGER, STATE_COLORS
+from handing.gui.style import DANGER, MUTED, STATE_COLORS, caps
 from handing.gui.worker import Worker
 
-COLORS = STATE_COLORS
+COLORS = {**STATE_COLORS, State.STANDBY: MUTED, State.LOCKED: MUTED}  # the faded grey vanishes on a dark taskbar
 LIVE_DOT = DANGER
 
 def make_icon(state: State, live: bool) -> QIcon:
@@ -24,22 +24,22 @@ class Tray(QSystemTrayIcon):
         self._hint_shown = False
 
         menu = QMenu()
-        menu.addAction("show", self.show_window)
-        self.output = QAction("output", menu, checkable = True)
+        menu.addAction("Show", self.show_window)
+        self.output = QAction("Output", menu, checkable = True)
         self.output.toggled.connect(worker.set_output)
         menu.addAction(self.output)
-        modes = menu.addMenu("mode")
+        modes = menu.addMenu("Mode")
         group = QActionGroup(modes)
         self.modes = {}
         for name in APP_MODES:
-            action = QAction(name, modes, checkable = True, checked = name == worker.cfg.app.mode)
+            action = QAction(name.upper(), modes, checkable = True, checked = name == worker.cfg.app.mode)
             action.triggered.connect(lambda _, n = name: worker.set_mode(n))
             group.addAction(action)
             modes.addAction(action)
             self.modes[name] = action
         worker.mode_changed.connect(lambda mode: self.modes[mode].setChecked(True))
         menu.addSeparator()
-        menu.addAction("quit", self.quit)
+        menu.addAction("Quit", self.quit)
         self.setContextMenu(menu)
 
         self.activated.connect(self._on_activated)
@@ -55,7 +55,7 @@ class Tray(QSystemTrayIcon):
 
         self._state, self._live = state, live
         self.setIcon(make_icon(state, live))
-        self.setToolTip(f"Handing - {state.value}, output {'on' if live else 'off'}")
+        self.setToolTip(f"Handing - {caps(state.value)}, output {'on' if live else 'off'}")
 
         self.output.blockSignals(True)
         self.output.setChecked(live)

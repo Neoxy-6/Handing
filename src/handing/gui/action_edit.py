@@ -1,5 +1,7 @@
 from PySide6.QtWidgets import QComboBox
 
+from handing.gui.help import ALWAYS
+from handing.gui.style import DANGER
 from handing.output.macro import MACRO_PREFIX, Step, check_action
 
 COMMON = ["click:left", "click:right", "double_click:left", "click:middle", "pgup", "pgdn", "ctrl+win+left", "ctrl+win+right", "alt+tab", "volume_up", "volume_down", "mute", "play_pause", "next_track", "prev_track"]
@@ -29,7 +31,7 @@ class ActionEdit(QComboBox):
     def error(self) -> str | None:
         action = self.action()
         if action is None:
-            return None if self.optional else "action is required"
+            return None if self.optional else "Action is required"
 
         try:
             check_action(action, self.macros)
@@ -40,5 +42,6 @@ class ActionEdit(QComboBox):
 
     def _check(self) -> None:
         error = self.error()
-        self.setToolTip(error or "")
-        self.setStyleSheet("QComboBox { border: 1px solid #c33; }" if error else "")
+        self.setToolTip(error or "A key or combo like ctrl+c, a click like click:left, or macro:name from the config")
+        self.setProperty(ALWAYS, bool(error))  # errors show even with help off
+        self.setStyleSheet(f"QComboBox {{ border: 1px solid {DANGER}; }}" if error else "")

@@ -17,12 +17,12 @@ def lint(cfg: Config, gesture_names: list[str]) -> list[str]:
         other = "left" if control == "right" else "right"
         unused = [key for key in cfg.gestures if split_key(key)[1] == other]
         if unused:
-            out.append(f"control hand is {control}, so {', '.join(unused)} never run")
+            out.append(f"Control hand is {control}, so {', '.join(unused)} never run")
 
     if cfg.app.mode == "gamepad":
         missing = sorted({split_key(key)[0] for key in cfg.gamepad.bindings} - set(gesture_names))
         if missing:
-            out.append(f"gamepad bindings use {', '.join(missing)}, which have no samples")
+            out.append(f"Gamepad bindings use {', '.join(missing)}, which have no samples")
 
     return out
 
@@ -32,10 +32,10 @@ def _lock_warnings(cfg: Config, gesture_names: list[str]) -> list[str]:
     unlock = cfg.safety.unlock_gesture
 
     if not any(g.mode == "lock" for g in cfg.gestures.values()):
-        out.append("no gesture is set to lock, only the stop hotkey can stop control")
+        out.append("No gesture is set to lock, only the stop hotkey can stop control")
 
     if unlock not in gesture_names:
-        out.append(f"unlock gesture '{unlock}' has no samples, control can never be unlocked")
+        out.append(f"Unlock gesture '{unlock}' has no samples, control can never be unlocked")
 
     locking = [key for key, g in cfg.gestures.items() if split_key(key)[0] == unlock and g.mode == "lock"]
     if locking:

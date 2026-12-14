@@ -17,13 +17,13 @@ class XboxPad:
         try:
             import vgamepad as vg  # only gamepad mode needs it
         except Exception as e:
-            raise RuntimeError(f"gamepad mode needs the vgamepad package: {e}") from None
+            raise RuntimeError(f"Gamepad mode needs the vgamepad package: {e}") from None
 
         try:
             self._pad = vg.VX360Gamepad()
         except Exception as e:
             setup = Path(vg.__file__).parent / "win" / "vigem" / "install" / "x64" / "ViGEmBusSetup_x64.msi"
-            raise RuntimeError(f"cannot create the virtual controller ({e}).\n\nInstall the ViGEmBus driver, then restart Handing:\n{setup}") from None
+            raise RuntimeError(f"Cannot create the virtual controller ({e}).\n\nInstall the ViGEmBus driver, then restart Handing:\n{setup}") from None
 
         self._vg = vg
         self._estop = estop

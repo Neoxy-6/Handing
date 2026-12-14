@@ -26,7 +26,7 @@ def parse(combo: str) -> list[Key | KeyCode]:
         elif name in Key.__members__:
             keys.append(Key[name])
         else:
-            raise ValueError(f"unknown key '{name}' in '{combo}'")
+            raise ValueError(f"Unknown key '{name}' in '{combo}'")
 
     return keys
 

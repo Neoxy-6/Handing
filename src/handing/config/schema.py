@@ -81,6 +81,7 @@ class KeyboardConfig:
 @dataclass
 class UiConfig:
     overlay: bool = True  # status pill while the main window is hidden
+    help: bool = True  # tooltips explain every control, the ? button in the main window
 
 @dataclass
 class GestureConfig:

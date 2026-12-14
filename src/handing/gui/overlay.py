@@ -3,7 +3,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter
 from PySide6.QtWidgets import QWidget
 
 from handing.control.states import State
-from handing.gui.style import STATE_COLORS as COLORS
+from handing.gui.style import BG, STATE_COLORS as COLORS, TEXT
 from handing.gui.worker import Worker
 
 MARGIN = 16
@@ -42,8 +42,8 @@ class Overlay(QWidget):
             self.hide()
 
     def text(self) -> str:
-        label = {State.STANDBY: "no hand", State.LOCKED: "locked", State.IDLE: "idle"}.get(self._state, self._gesture or "")
-        return label if self._live else f"{label} · off"
+        label = {State.STANDBY: "No hand", State.LOCKED: "Locked", State.IDLE: "Idle"}.get(self._state, self._gesture or "")
+        return label if self._live else f"{label} · Off"
 
     def _update(self, state: State, gesture: str | None, live: bool) -> None:
         if (state, gesture, live) == (self._state, self._gesture, self._live):
@@ -79,13 +79,15 @@ class Overlay(QWidget):
         rect = QRectF(self.rect())
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(30, 30, 30, 220))
+        back = QColor(BG)
+        back.setAlpha(225)
+        painter.setBrush(back)
         painter.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
 
         dot = rect.height() * 0.4
         painter.setBrush(QColor(COLORS[self._state]))
         painter.drawEllipse(QRectF(12, (rect.height() - dot) / 2, dot, dot))
 
-        painter.setPen(QColor("white"))
+        painter.setPen(QColor(TEXT))
         painter.setFont(self.font_)
         painter.drawText(rect.adjusted(16 + dot, 0, -12, 0), Qt.AlignmentFlag.AlignVCenter, self.text())
