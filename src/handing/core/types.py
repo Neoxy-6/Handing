@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+UNKNOWN = "unknown"  # gesture name when nothing matches, reserved
+
 @dataclass(frozen = True)
 class Hand:
     landmarks: np.ndarray  # (21, 3) normalized image coords

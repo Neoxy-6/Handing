@@ -10,7 +10,7 @@ from handing.control.states import State
 from handing.features import anchor
 from handing.gamepad.mapping import Mapper
 from handing.gamepad.runner import GamepadTick
-from handing.gui.render import IDLE_STICK_COLOR, STICK_COLOR, draw_hands, draw_stick, draw_vr
+from handing.drawing.render import IDLE_STICK_COLOR, STICK_COLOR, draw_hands, draw_stick, draw_vr
 from handing.gui.settings_dialog import SettingsDialog
 from handing.gui.status_card import StatusCard
 from handing.gui.style import set_role

@@ -91,7 +91,7 @@ def arm_text(body, side: str) -> str:
 def run_vr(cfg, live: bool) -> None:
     import cv2
 
-    from handing.gui import render
+    from handing.drawing import render
     from handing.vr.runner import VrRunner
     from handing.vr.vmt import DryVr, VmtSender
 

@@ -1,4 +1,4 @@
-from handing.recognition.classifier import UNKNOWN
+from handing.core.types import UNKNOWN
 
 class Hysteresis:
     """strict to enter a gesture, lenient to leave it"""

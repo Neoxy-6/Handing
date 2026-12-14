@@ -2,12 +2,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from handing.core.types import Hand
+from handing.core.types import UNKNOWN, Hand
 from handing.features import vector
 from handing.recognition.knn import KNN
 from handing.recognition.samples import SampleSet
-
-UNKNOWN = "unknown"
 
 @dataclass(frozen = True)
 class Prediction:

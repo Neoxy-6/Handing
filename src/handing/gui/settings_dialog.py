@@ -179,6 +179,7 @@ class SettingsDialog(QDialog):
         self.gesture_names = gesture_names
         self.samples = samples
         self.rows = []
+        self.opened = {}  # (section, name) -> value when the dialog opened
         self.reset_all = False  # the defaults button was used, gestures and gamepad buttons go back too
         self.labels = {}
 
@@ -229,9 +230,11 @@ class SettingsDialog(QDialog):
         lock.toggled.emit(lock.isChecked())
 
     def _add_field(self, section: str, name: str, tip: str, widget) -> None:
-        set_value(widget, read_field(self.cfg, section, name))
+        old = read_field(self.cfg, section, name)
+        set_value(widget, old)
         widget.setToolTip(tip)
         self.rows.append((section, name, widget))
+        self.opened[section, name] = get_value(widget, old)  # as the widget shows it, rounding included
 
     def _label(self, widget, label: QLabel) -> None:
         label.setToolTip(widget.toolTip())
@@ -288,12 +291,15 @@ class SettingsDialog(QDialog):
         self.reset_all = True
 
     def result_config(self) -> Config:
+        """the config as it is now, with only the fields the user changed; a vr calibration that finished meanwhile stays"""
         new = copy.deepcopy(self.cfg)
         if self.reset_all:
             new = Config(macros = copy.deepcopy(self.cfg.macros))
 
         for section, name, widget in self.rows:
-            write_field(new, section, name, get_value(widget, read_field(new, section, name)))
+            value = get_value(widget, read_field(new, section, name))
+            if self.reset_all or value != self.opened[section, name]:
+                write_field(new, section, name, value)
 
         if not any(v for arm in new.vr.arms.values() for v in (arm.upper, arm.fore)):
             new.vr.arms = {}  # all zero means not calibrated
