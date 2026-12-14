@@ -36,6 +36,14 @@ class Keyboard:
     def __init__(self, estop: EmergencyStop | None = None):
         self._ctl = Controller()
         self._estop = estop
+        self._held: list[Key | KeyCode] = []  # pressed by hold, in order
+        if estop is not None:
+            estop.subscribe(self._on_stop)
+
+    def _on_stop(self, stopped: bool) -> None:
+        """held keys let go the moment stop is hit, not when the macro ends"""
+        if stopped:
+            self.release_all()
 
     @property
     def blocked(self) -> bool:
@@ -55,11 +63,19 @@ class Keyboard:
         if not self.blocked:
             for key in parse(combo):
                 self._ctl.press(key)
+                self._held.append(key)
 
     def release(self, combo: str) -> None:
         """always allowed, so keys never get stuck when stop is pressed"""
         for key in reversed(parse(combo)):
             self._ctl.release(key)
+            if key in self._held:
+                self._held.remove(key)
+
+    def release_all(self) -> None:
+        for key in reversed(list(self._held)):
+            self._ctl.release(key)
+        self._held.clear()
 
     def type(self, text: str) -> None:
         if not self.blocked:

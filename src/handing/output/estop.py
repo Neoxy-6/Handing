@@ -11,6 +11,7 @@ class EmergencyStop:
     def __init__(self, hotkey: str = DEFAULT_HOTKEY, on_change: Callable[[bool], None] | None = None):
         self._stopped = threading.Event()
         self._on_change = on_change
+        self._subscribers: list[Callable[[bool], None]] = []
         self._listener = keyboard.GlobalHotKeys({hotkey: self.toggle})
 
     @property
@@ -23,8 +24,15 @@ class EmergencyStop:
         else:
             self._stopped.set()
 
+        for fn in self._subscribers:
+            fn(self.stopped)  # outputs let go first, before anyone is told
+
         if self._on_change:
             self._on_change(self.stopped)
+
+    def subscribe(self, fn: Callable[[bool], None]) -> None:
+        """fn(stopped) runs on every switch, from the hotkey thread"""
+        self._subscribers.append(fn)
 
     def set_stopped(self, stopped: bool) -> None:
         if stopped != self.stopped:

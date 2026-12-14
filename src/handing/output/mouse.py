@@ -12,6 +12,13 @@ class Mouse:
         self._estop = estop
         self._rest = [0.0, 0.0]  # sub-pixel remainder of relative moves
         self._held: set[str] = set()
+        if estop is not None:
+            estop.subscribe(self._on_stop)
+
+    def _on_stop(self, stopped: bool) -> None:
+        """a drag lets go the moment stop is hit, even if the hand is already gone"""
+        if stopped:
+            self.release_all()
 
     @property
     def blocked(self) -> bool:
@@ -23,7 +30,6 @@ class Mouse:
 
     def move_by(self, dx: float, dy: float) -> None:
         if self.blocked:
-            self.release_all()  # a drag stops as soon as the stop key is hit
             return
 
         x, y = self._rest[0] + dx, self._rest[1] + dy
