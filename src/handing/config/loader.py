@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-from handing.config.schema import Config, CursorConfig, GamepadConfig, GestureConfig, MouseConfig, PadBinding
+from handing.config.schema import ArmSize, Config, CursorConfig, GamepadConfig, GestureConfig, MouseConfig, PadBinding, VrBinding, VrConfig
 from handing.config.validate import validate
 from handing.core import paths
 
@@ -81,6 +81,38 @@ def _gamepad(raw: dict | None) -> GamepadConfig:
 
     return pad
 
+def _vr_bindings(raw) -> dict:
+    """'grip' or {input: A, repeat: true} per gesture key"""
+    if not isinstance(raw, dict):
+        return raw
+
+    out = {}
+    for key, value in raw.items():
+        where = f"vr.bindings.{key}"
+        if isinstance(value, str):
+            out[str(key)] = VrBinding(value)
+        elif isinstance(value, dict):
+            out[str(key)] = _section(VrBinding, value, where)
+        else:
+            raise ValueError(f"{where} must be an input like grip or {{input: A, repeat: true}}, got {value!r}")
+
+    return out
+
+def _vr(raw: dict | None) -> VrConfig:
+    raw = dict(raw or {})
+    bindings, arms = raw.pop("bindings", None), raw.pop("arms", None)
+    vr = _section(VrConfig, raw, "vr")
+    if bindings is not None:
+        vr.bindings = _vr_bindings(bindings)
+    if not isinstance(arms or {}, dict):
+        raise ValueError(f"vr.arms must be left and right with upper and fore, got {arms!r}")
+    for side, a in (arms or {}).items():
+        if not isinstance(a, dict) or set(a) != {"upper", "fore"}:
+            raise ValueError(f"vr.arms.{side} needs upper and fore, got {a!r}")
+    vr.arms = {str(side): _section(ArmSize, a, f"vr.arms.{side}") for side, a in (arms or {}).items()}
+
+    return vr
+
 def from_dict(raw: dict) -> Config:
     config = Config()
 
@@ -92,6 +124,8 @@ def from_dict(raw: dict) -> Config:
             config.macros = dict(raw["macros"] or {})
         elif f.name == "gamepad":
             config.gamepad = _gamepad(raw["gamepad"])
+        elif f.name == "vr":
+            config.vr = _vr(raw["vr"])
         elif f.name == "gestures":
             old_point = (raw.get("cursor") or {}).get("point")  # used to be one setting for every gesture
             config.gestures = {
@@ -122,6 +156,7 @@ def to_dict(config: Config) -> dict:
         for name, g in data["gestures"].items()
     }
     data["gamepad"]["bindings"] = {key: _short(b) for key, b in data["gamepad"]["bindings"].items()}
+    data["vr"]["bindings"] = {key: b["input"] if b["input"] and not b["repeat"] else {k: v for k, v in b.items() if v} for key, b in data["vr"]["bindings"].items()}
 
     return data
 

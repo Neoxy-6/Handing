@@ -47,3 +47,39 @@ class HeadTurn:
         self.value = float(x) + 0.0
 
         return self.value
+
+class TurnCalibration:
+    """the user turns the head right and left as far as is comfortable, the smaller side sets full speed"""
+
+    def __init__(self, center: float, mirrored: bool, duration_ms: int = 5000):
+        self.center = center
+        self.mirrored = mirrored
+        self.duration_ms = duration_ms
+        self.start_ms: int | None = None
+        self.extremes = [0.0, 0.0]  # furthest left, furthest right from center
+        self.last_ms = 0
+
+    def add(self, body: Body) -> None:
+        self.start_ms = body.timestamp_ms if self.start_ms is None else self.start_ms
+        self.last_ms = body.timestamp_ms
+        t = turn(body, self.mirrored)
+        if t is not None:
+            self.extremes = [min(self.extremes[0], t - self.center), max(self.extremes[1], t - self.center)]
+
+    @property
+    def progress(self) -> float:
+        return 0.0 if self.start_ms is None else min((self.last_ms - self.start_ms) / self.duration_ms, 1.0)
+
+    @property
+    def done(self) -> bool:
+        return self.progress >= 1
+
+    def result(self) -> tuple[float, float] | None:
+        """deadzone, full; None when the head hardly turned"""
+        reach = min(-self.extremes[0], self.extremes[1])
+        if reach < 0.02:
+            return None
+
+        full = reach * 0.8
+
+        return full * 0.25, full

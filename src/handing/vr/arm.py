@@ -1,16 +1,10 @@
-from dataclasses import dataclass
-
 import numpy as np
 
+from handing.config.schema import ArmSize
 from handing.core.types import Body
 from handing.filtering.one_euro import OneEuro
 
 SIDES = ("left", "right")
-
-@dataclass(frozen = True)
-class ArmSize:
-    upper: float  # shoulder -> elbow, in shoulder widths
-    fore: float  # elbow -> wrist, in shoulder widths
 
 def segments(body: Body, side: str) -> tuple[float, float] | None:
     """upper arm and forearm as seen in the picture, in shoulder widths, None when not fully seen"""

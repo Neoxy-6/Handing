@@ -9,7 +9,7 @@ POINTS = ("palm", "index")
 POINTED = ("mouse", "drag", "scroll", "trigger")  # modes that follow a point on the hand
 CONTROL_HANDS = ("any", "left", "right")
 DIRECTIONS = ("left", "right", "up", "down")
-APP_MODES = ("standard", "gamepad")
+APP_MODES = ("standard", "gamepad", "vr")
 PAD_BUTTONS = ("A", "B", "X", "Y", "LB", "RB", "BACK", "START", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT")
 PAD_TRIGGERS = ("LT", "RT")
 STICK_MODES = ("always", "gesture", "off")
@@ -17,7 +17,7 @@ VR_INPUTS = ("trigger", "grip", "A", "B", "system")
 
 @dataclass
 class AppConfig:
-    mode: str = "standard"  # standard: mouse and keyboard, gamepad: a virtual xbox controller
+    mode: str = "standard"  # standard: mouse and keyboard, gamepad: a virtual xbox controller, vr: steamvr controllers through vmt
 
 @dataclass
 class CameraConfig:
@@ -121,6 +121,23 @@ def default_vr_bindings() -> dict[str, VrBinding]:
         "peace": VrBinding("A"),
     }
 
+@dataclass(frozen = True)
+class ArmSize:
+    upper: float  # shoulder -> elbow, in shoulder widths
+    fore: float  # elbow -> wrist, in shoulder widths
+
+@dataclass
+class VrConfig:
+    port: int = 39570  # vmt driver
+    shoulder_width: float = 0.40  # meters, sets the scale of everything
+    shoulder_height: float = 1.45  # meters above the floor
+    arms: dict[str, ArmSize] = field(default_factory = dict)  # left / right, from calibration or typed in, empty = calibrate first
+    head_center: float = 0.0  # head turn while facing the screen, from calibration
+    turn_deadzone: float = 0.03  # head turn (shoulder widths) before the view starts turning
+    turn_full: float = 0.12  # head turn for full speed
+    turn_curve: float = 1.5  # 1 = linear, higher = finer near the center
+    bindings: dict[str, VrBinding] = field(default_factory = default_vr_bindings)  # gesture key -> input held on that hand's controller
+
 @dataclass
 class GamepadConfig:
     sticks: str = "always"  # always: a palm in view drives its stick / gesture: only during gestures bound with stick / off
@@ -155,3 +172,4 @@ class Config:
     macros: dict[str, list] = field(default_factory = dict)  # raw steps, see output/macro.py
     gestures: dict[str, GestureConfig] = field(default_factory = default_gestures)
     gamepad: GamepadConfig = field(default_factory = GamepadConfig)
+    vr: VrConfig = field(default_factory = VrConfig)

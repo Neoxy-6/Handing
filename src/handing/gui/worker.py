@@ -17,7 +17,7 @@ from handing.recognition.similarity import find_similar
 class Worker(QThread):
     """runs the pipeline off the ui thread, output starts disabled; gesture edits are queued and applied here"""
 
-    tick = Signal(object)  # pipeline.runner.Tick or gamepad.runner.GamepadTick
+    tick = Signal(object)  # pipeline.runner.Tick, gamepad.runner.GamepadTick or vr.runner.VrTick
     output_changed = Signal(bool)  # True when output is live
     mode_changed = Signal(str)  # app.mode, as soon as a switch is asked for
     samples_changed = Signal(object)  # dict gesture name -> sample count
@@ -77,6 +77,14 @@ class Worker(QThread):
         """gamepad buttons of one gesture, side -> PadBinding or None"""
         self._jobs.put(lambda runner: self._edit(runner, self.editor.set_bindings, name, bindings))
 
+    def set_vr_bindings(self, name: str, bindings: dict) -> None:
+        """vr inputs of one gesture, side -> VrBinding or None"""
+        self._jobs.put(lambda runner: self._edit(runner, self.editor.set_vr_bindings, name, bindings))
+
+    def calibrate(self) -> None:
+        """vr only, the runner asks the user to hold still in the preview"""
+        self._jobs.put(lambda runner: getattr(runner, "calibrate", lambda: None)())
+
     def apply_config(self, new: Config) -> None:
         """global settings, the pipeline restarts so camera and detection changes apply too"""
         self._jobs.put(lambda runner: self._apply(new))
@@ -100,6 +108,12 @@ class Worker(QThread):
             from handing.gamepad.runner import GamepadRunner
 
             return GamepadRunner(self.cfg, XboxPad(self.estop), self.editor.samples)
+
+        if self.cfg.app.mode == "vr":
+            from handing.vr.runner import VrRunner
+            from handing.vr.vmt import VmtSender
+
+            return VrRunner(self.cfg, VmtSender(port = self.cfg.vr.port, estop = self.estop), self.editor.samples)
 
         return Runner(self.cfg, keyboard, mouse, self.editor.samples)
 

@@ -9,6 +9,7 @@ from handing.config.schema import STYLED
 from handing.gui.gesture_settings import GestureSettings
 from handing.gui.pad_binding_dialog import PadBindingDialog
 from handing.gui.record_dialog import RecordDialog
+from handing.gui.vr_binding_dialog import VrBindingDialog
 from handing.gui.worker import Worker
 from handing.pipeline.gesture_editor import check_name
 
@@ -36,6 +37,14 @@ def binding_text(bindings: dict, name: str, side: str) -> str:
         parts.append("stick")
 
     return " + ".join(parts)
+
+def vr_text(bindings: dict, name: str, side: str) -> str:
+    """'grip', 'A ↻' when it repeats, '-' when that hand does nothing"""
+    binding = bindings.get(resolve(bindings, name, side))
+    if binding is None:
+        return "-"
+
+    return f"{binding.input} ↻" if binding.repeat else binding.input
 
 class GestureList(QTreeWidget):
     """flat list the user can reorder by dragging"""
@@ -119,12 +128,14 @@ class GesturePanel(QFrame):
         self.names = list(counts)
         self.list.clear()
         cfg = self.worker.cfg
-        gamepad = cfg.app.mode == "gamepad"
-        self._set_columns(["gesture", *SIDES] if gamepad else ["gesture", "mode"])
+        mode = cfg.app.mode
+        self._set_columns(["gesture", *SIDES] if mode in ("gamepad", "vr") else ["gesture", "mode"])
 
         for name, n in counts.items():
-            if gamepad:
+            if mode == "gamepad":
                 cells = [binding_text(cfg.gamepad.bindings, name, side) for side in SIDES]
+            elif mode == "vr":
+                cells = [vr_text(cfg.vr.bindings, name, side) for side in SIDES]
             else:
                 cells = [mode_summary(cfg.gestures, name)]
             item = QTreeWidgetItem([name, *cells])
@@ -176,6 +187,12 @@ class GesturePanel(QFrame):
             pad = PadBindingDialog(self.worker.cfg, name, self)
             if pad.exec():
                 self.worker.set_bindings(name, pad.result_bindings())
+            return
+
+        if self.worker.cfg.app.mode == "vr":
+            vr = VrBindingDialog(self.worker.cfg, name, self)
+            if vr.exec():
+                self.worker.set_vr_bindings(name, vr.result_bindings())
             return
 
         dialog = GestureSettings(self.worker.cfg, name, self.names, self)

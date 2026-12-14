@@ -95,3 +95,21 @@ def draw_stick(frame: np.ndarray, center: np.ndarray, radius: float, deadzone: f
 
     if hand_point is not None:
         cv2.line(frame, c, tuple(hand_point.astype(int)), color, 2, cv2.LINE_AA)
+
+HINT_COLOR = (0, 0, 255)
+
+def draw_vr(frame: np.ndarray, tick, mirrored: bool) -> np.ndarray:
+    """arms, reach and turn bars, controller axes at the wrists and the hint, for a vr.runner.VrTick"""
+    draw_arms(frame, tick.body)
+    if tick.poses is not None:
+        draw_reach(frame, tick.reach)
+        draw_turn(frame, tick.state.turn, tick.head_raw)
+        for side, pose in tick.poses.items():
+            if pose.tracked:
+                wrist = tick.body.arms[side].points[2] * (tick.body.width, tick.body.height)
+                draw_controller(frame, wrist, pose.forward, pose.up, mirrored)
+
+    if tick.hint:
+        cv2.putText(frame, tick.hint, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.55, HINT_COLOR, 2, cv2.LINE_AA)
+
+    return frame

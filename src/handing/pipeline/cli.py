@@ -88,111 +88,52 @@ def arm_text(body, side: str) -> str:
 
     return " ".join(f"{v:.2f}" for v in arm.visibility)
 
-def vr_hint(body) -> str:
-    """what the user must change before vr can track, empty when ready"""
-    if not body.arms:
-        return "no body: head and shoulders must be in view"
-
-    hidden = [side for side, arm in body.arms.items() if not arm.seen()]
-    if hidden:
-        return f"{' and '.join(hidden)} arm not fully seen: move back until elbows are in view"
-
-    return ""
-
 def run_vr(cfg, live: bool) -> None:
     import cv2
-    import numpy as np
 
-    from handing.config.schema import default_vr_bindings
-    from handing.detection.body import BodyLandmarker
     from handing.gui import render
-    from handing.input.preprocess import to_rgb
-    from handing.vr.arm import Calibration, Reach
-    from handing.vr.head import HeadTurn, turn
-    from handing.vr.mapping import VrMapper
-    from handing.vr.pose import PoseTracker
-    from handing.vr.space import Space
+    from handing.vr.runner import VrRunner
     from handing.vr.vmt import DryVr, VmtSender
 
-    out = VmtSender() if live else DryVr()
-    rec = cfg.recognition
-    sides_tracker = DualTracker(cfg, Classifier(load_samples(), rec.k, rec.max_distance, rec.align_rotation))
-    mapper = VrMapper(default_vr_bindings(), cfg.keyboard.repeat_ms)
+    out = VmtSender(port = cfg.vr.port) if live else DryVr()
     mirrored = cfg.camera.frame_mirrored
-    space = Space(mirrored = mirrored)
-    capture = Capture(cfg, 2)
-    body_lm = BodyLandmarker(paths.model_path("pose_landmarker_lite.task"), cfg.detection.min_confidence, mirrored)
-    capture.open()
-    calibration, reach, tracker, head = None, None, None, None
-    turns = []  # head while calibrating, straight ahead
 
-    try:
-        while True:
-            key = cv2.waitKey(1) & 0xFF
-            if key in (ord("q"), 27):
-                break
+    with VrRunner(cfg, out, load_samples()) as runner:
+        try:
+            while True:
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), 27):
+                    break
+                if key == ord("c"):
+                    runner.calibrate()
 
-            read = capture.read()
-            if read is None:
-                continue
+                tick = runner.step()
+                if tick is None:
+                    continue
 
-            frame, hands = read
-            capture.saw_hand()  # pose needs every frame, never idle
-            body = body_lm.detect(to_rgb(frame), hands.timestamp_ms)
-            sides = sides_tracker.update(hands)
-            hint = vr_hint(body)
+                if tick.notice:
+                    print(f"\n{tick.notice}")
 
-            if key == ord("c") and not hint:
-                calibration, turns = Calibration(), []
+                frame = render.draw_vr(render.draw_hands(tick.frame, tick.hands), tick, mirrored)
+                if tick.poses is None:
+                    hint = tick.hint or "press c to calibrate"
+                    cv2.putText(frame, "c: calibrate", (10, frame.shape[0] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5, render.HINT_COLOR, 1, cv2.LINE_AA)
+                    line = f"{hint} | shoulder elbow wrist L {arm_text(tick.body, 'left')} R {arm_text(tick.body, 'right')}"
+                else:
+                    line = " | ".join(pose_text(side, p, tick.state.held[side]) for side, p in tick.poses.items()) + f" | turn {tick.state.turn:+.2f}"
 
-            if calibration:
-                calibration.add(body)
-                t = turn(body, mirrored)
-                if t is not None:
-                    turns.append(t)
-                hint = hint or f"hold both arms straight out sideways {calibration.progress:.0%}"
-                if calibration.done:
-                    sizes = calibration.result()
-                    reach, tracker = Reach(sizes), PoseTracker(space, sizes)
-                    print(f"\ncalibrated {sizes}")
-                    calibration = None
-            elif reach is None and not hint:
-                hint = "press c, then hold both arms straight out sideways"
+                cv2.imshow("handing vr", frame)
+                print(f"\r{line:<110}", end = "", flush = True)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            print()
+            cv2.destroyAllWindows()
 
-            render.draw_hands(frame, hands)
-            render.draw_arms(frame, body)
-            line = f"shoulder elbow wrist | L {arm_text(body, 'left')} | R {arm_text(body, 'right')}"
+def pose_text(side: str, pose, held) -> str:
+    where = "{:+.2f} {:+.2f} {:+.2f}".format(*pose.position) if pose.tracked else "-" * 17
 
-            if reach:
-                values = reach.update(body)
-                render.draw_reach(frame, values)
-
-                poses = tracker.update(body, {side: s.hand for side, s in sides.items()}, values)
-                out.send(poses)
-                state = mapper.update(sides, head.update(body), body.timestamp_ms)
-                out.send_inputs(state)
-                render.draw_turn(frame, head.value, head.raw)
-                for side, pose in poses.items():
-                    if pose.tracked:
-                        wrist = body.arms[side].points[2] * (body.width, body.height)
-                        render.draw_controller(frame, wrist, pose.forward, pose.up, mirrored)
-
-                line = " | ".join(f"{side[0].upper()} " + ("{:+.2f} {:+.2f} {:+.2f}".format(*p.position) if p.tracked else "-" * 17) + f" {' '.join(sorted(state.held[side])) or '-':8}" for side, p in poses.items())
-                line += f" | turn {state.turn:+.2f}"
-
-            if hint:
-                cv2.putText(frame, hint, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 255), 2, cv2.LINE_AA)
-
-            cv2.imshow("handing vr", frame)
-            print(f"\r{line:<60}", end = "", flush = True)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        print()
-        cv2.destroyAllWindows()
-        out.close()
-        body_lm.close()
-        capture.close()
+    return f"{side[0].upper()} {where} {' '.join(sorted(held)) or '-':8}"
 
 def main() -> None:
     args = parse_args()

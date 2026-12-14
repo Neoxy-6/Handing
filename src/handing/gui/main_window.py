@@ -10,11 +10,12 @@ from handing.control.states import State
 from handing.features import anchor
 from handing.gamepad.mapping import Mapper
 from handing.gamepad.runner import GamepadTick
-from handing.gui.render import IDLE_STICK_COLOR, STICK_COLOR, draw_hands, draw_stick
+from handing.gui.render import IDLE_STICK_COLOR, STICK_COLOR, draw_hands, draw_stick, draw_vr
 from handing.gui.settings_dialog import SettingsDialog
 from handing.gui.status_card import StatusCard
 from handing.gui.style import set_role
 from handing.gui.worker import Worker
+from handing.vr.runner import VrTick
 
 def pretty_hotkey(hotkey: str) -> str:
     """'<ctrl>+<alt>+q' -> 'Ctrl+Alt+Q'"""
@@ -39,6 +40,11 @@ class MainWindow(QMainWindow):
         self.output.setCheckable(True)
         self.output.setMinimumHeight(36)
 
+        self.calibrate = QPushButton("calibrate")
+        self.calibrate.setMinimumHeight(36)
+        self.calibrate.setToolTip("stand back so head, shoulders and elbows are in view, then follow the text in the preview")
+        self.calibrate.clicked.connect(worker.calibrate)
+
         settings = QPushButton("settings")
         settings.setMinimumHeight(36)
         settings.clicked.connect(self.open_settings)
@@ -56,6 +62,7 @@ class MainWindow(QMainWindow):
         side.addWidget(self.status)
         side.addWidget(GesturePanel(worker), 1)
         side.addWidget(hint)
+        side.addWidget(self.calibrate)
         side.addLayout(bottom)
 
         panel = QWidget()
@@ -75,6 +82,8 @@ class MainWindow(QMainWindow):
         self.output.toggled.connect(worker.set_output)
         worker.output_changed.connect(self.on_output_changed)
         worker.mode_changed.connect(self.mode.show_mode)
+        worker.mode_changed.connect(self.on_mode_changed)
+        self.on_mode_changed(worker.cfg.app.mode)
         worker.tick.connect(self.on_tick)
         worker.failed.connect(self.on_failed)
         self.on_output_changed(False)
@@ -86,6 +95,8 @@ class MainWindow(QMainWindow):
         frame = draw_hands(tick.frame.copy(), tick.hands)
         if isinstance(tick, GamepadTick):
             self._draw_pad(frame, tick)
+        elif isinstance(tick, VrTick):
+            draw_vr(frame, tick, self.worker.cfg.camera.frame_mirrored)
         else:
             self._draw_stick(frame, tick)
         self.view.show_frame(frame)
@@ -114,6 +125,9 @@ class MainWindow(QMainWindow):
             driving = side in tick.pad.driving
             point = control_center(cfg, point) if point is not None and driving else None
             draw_stick(frame, control_center(cfg, center), mapper.radius, cfg.gamepad.deadzone, point, STICK_COLOR if driving else IDLE_STICK_COLOR)
+
+    def on_mode_changed(self, mode: str) -> None:
+        self.calibrate.setVisible(mode == "vr")
 
     def on_output_changed(self, live: bool) -> None:
         self.output.blockSignals(True)

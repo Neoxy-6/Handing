@@ -1,7 +1,7 @@
 from pynput.keyboard import HotKey
 
 from handing.config.keys import SIDES, split_key
-from handing.config.schema import APP_MODES, CONTROL_HANDS, DIRECTIONS, MODES, PAD_BUTTONS, PAD_TRIGGERS, POINTS, STICK_MODES, STYLES_FOR, Config
+from handing.config.schema import APP_MODES, CONTROL_HANDS, DIRECTIONS, MODES, PAD_BUTTONS, PAD_TRIGGERS, POINTS, STICK_MODES, STYLES_FOR, VR_INPUTS, Config
 from handing.output.macro import check_action, parse_macro
 
 def _one_of(value, options, where: str) -> None:
@@ -80,6 +80,7 @@ def validate(config: Config) -> None:
                 raise ValueError(f"{where}: {e}") from None
 
     _gamepad(config)
+    _vr(config)
 
 def _gamepad(config: Config) -> None:
     pad = config.gamepad
@@ -103,3 +104,28 @@ def _gamepad(config: Config) -> None:
             raise ValueError(f"{where} needs a button or stick: true")
         if binding.button is not None:
             _one_of(binding.button, PAD_BUTTONS + PAD_TRIGGERS, f"{where}.button" if binding.repeat or binding.stick else where)
+
+def _vr(config: Config) -> None:
+    vr = config.vr
+    if not 0 < vr.port < 65536:
+        raise ValueError(f"vr.port must be 1..65535, got {vr.port!r}")
+    for name in ("shoulder_width", "shoulder_height", "turn_full", "turn_curve"):
+        _positive(getattr(vr, name), f"vr.{name}")
+    if not 0 <= vr.turn_deadzone < vr.turn_full:
+        raise ValueError(f"vr.turn_deadzone must be in [0, turn_full), got {vr.turn_deadzone!r}")
+
+    for side, arm in vr.arms.items():
+        _one_of(side, SIDES, "vr.arms")
+        _positive(arm.upper, f"vr.arms.{side}.upper")
+        _positive(arm.fore, f"vr.arms.{side}.fore")
+    if vr.arms and set(vr.arms) != set(SIDES):
+        raise ValueError("vr.arms needs both left and right, or neither to calibrate again")
+
+    if not isinstance(vr.bindings, dict):
+        raise ValueError("vr.bindings must map gestures to inputs, like fist: grip")
+
+    for key, binding in vr.bindings.items():
+        where = f"vr.bindings.{key}"
+        if "@" in str(key) and split_key(str(key))[1] not in SIDES:
+            raise ValueError(f"{where}: the part after @ must be left or right")
+        _one_of(binding.input, VR_INPUTS, f"{where}.input" if binding.repeat else where)

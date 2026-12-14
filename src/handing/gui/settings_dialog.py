@@ -1,11 +1,12 @@
 import copy
+from dataclasses import replace
 
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
     QLabel, QLineEdit, QMessageBox, QSizePolicy, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from handing.config.schema import CONTROL_HANDS, STICK_MODES, Config
+from handing.config.schema import CONTROL_HANDS, STICK_MODES, ArmSize, Config
 from handing.config.lint import new_warnings
 from handing.config.validate import validate
 from handing.gui.confirm import confirm_warnings
@@ -52,6 +53,23 @@ def set_value(widget, value) -> None:
         widget.setCurrentText(str(value))
     else:
         widget.setText(str(value))
+
+def read_field(cfg: Config, section: str, name: str):
+    """section.name, vr.arms rows are 'left.upper' and read 0 before calibration"""
+    if section == "vr.arms":
+        side, part = name.split(".")
+        arm = cfg.vr.arms.get(side)
+        return getattr(arm, part) if arm else 0.0
+
+    return getattr(getattr(cfg, section), name)
+
+def write_field(cfg: Config, section: str, name: str, value) -> None:
+    if section == "vr.arms":
+        side, part = name.split(".")
+        cfg.vr.arms[side] = replace(cfg.vr.arms.get(side) or ArmSize(0.0, 0.0), **{part: value})
+        return
+
+    setattr(getattr(cfg, section), name, value)
 
 def group_title(text: str, first: bool) -> QLabel:
     title = QLabel(text)
@@ -113,6 +131,33 @@ def pages(gesture_names: list[str]) -> list:
                 ("gamepad", "deadzone", "deadzone", "share of the radius around the center that does nothing", float_box(0, 0.9, 0.01)),
                 ("gamepad", "curve", "curve", "1 = linear, higher = finer near the center", float_box(1, 4, 0.1)),
             ],
+        ]),
+        ("vr", "calibrate in the main window fills arms and head, or type them here", [
+            "BODY",
+            [
+                ("vr", "shoulder_width", "shoulders", "your shoulder width in meters, sets the scale of every move", float_box(0.2, 0.8, 0.01)),
+                ("vr", "shoulder_height", "height", "your shoulders above the floor in meters", float_box(0.5, 2.2, 0.01)),
+            ],
+            "ARMS",
+            [
+                ("vr.arms", "left.upper", "left upper", "shoulder to elbow in shoulder widths, all 0 = not calibrated", float_box(0, 3, 0.01, 3)),
+                ("vr.arms", "left.fore", "fore", "elbow to wrist in shoulder widths", float_box(0, 3, 0.01, 3)),
+            ],
+            [
+                ("vr.arms", "right.upper", "right upper", "shoulder to elbow in shoulder widths", float_box(0, 3, 0.01, 3)),
+                ("vr.arms", "right.fore", "fore", "elbow to wrist in shoulder widths", float_box(0, 3, 0.01, 3)),
+            ],
+            "HEAD TURN",
+            [
+                ("vr", "head_center", "center", "head turn while facing the screen", float_box(-1, 1, 0.005, 3)),
+                ("vr", "turn_curve", "curve", "1 = linear, higher = finer near the center", float_box(1, 4, 0.1)),
+            ],
+            [
+                ("vr", "turn_deadzone", "deadzone", "head turn before the view starts turning", float_box(0, 0.5, 0.005, 3)),
+                ("vr", "turn_full", "full", "head turn for full turning speed", float_box(0.01, 1, 0.005, 3)),
+            ],
+            "VMT",
+            ("vr", "port", "port", "where the vmt driver listens, 39570 unless changed in vmt manager", int_box(1, 65535)),
         ]),
         ("safety", "stop key applies after restart", [
             ("safety", "lock", "lock", "start locked, hold the unlock gesture to begin, lock again when the hand leaves", QCheckBox()),
@@ -184,7 +229,7 @@ class SettingsDialog(QDialog):
         lock.toggled.emit(lock.isChecked())
 
     def _add_field(self, section: str, name: str, tip: str, widget) -> None:
-        set_value(widget, getattr(getattr(self.cfg, section), name))
+        set_value(widget, read_field(self.cfg, section, name))
         widget.setToolTip(tip)
         self.rows.append((section, name, widget))
 
@@ -230,7 +275,7 @@ class SettingsDialog(QDialog):
         """fill every field with its default, nothing changes until OK"""
         text = (
             "Put every setting back to its default?\n\n"
-            "Gesture modes and gamepad buttons go back too, and the mode switches to standard. "
+            "Gesture modes, gamepad buttons and vr inputs go back too, vr calibration is cleared and the mode switches to standard. "
             "Recorded gestures and macros stay. Nothing changes until you press OK."
         )
         if QMessageBox.question(self, "defaults", text) != QMessageBox.StandardButton.Yes:
@@ -238,7 +283,7 @@ class SettingsDialog(QDialog):
 
         fresh = Config()
         for section, name, widget in self.rows:
-            set_value(widget, getattr(getattr(fresh, section), name))
+            set_value(widget, read_field(fresh, section, name))
 
         self.reset_all = True
 
@@ -248,8 +293,10 @@ class SettingsDialog(QDialog):
             new = Config(macros = copy.deepcopy(self.cfg.macros))
 
         for section, name, widget in self.rows:
-            part = getattr(new, section)
-            setattr(part, name, get_value(widget, getattr(part, name)))
+            write_field(new, section, name, get_value(widget, read_field(new, section, name)))
+
+        if not any(v for arm in new.vr.arms.values() for v in (arm.upper, arm.fore)):
+            new.vr.arms = {}  # all zero means not calibrated
 
         return new
 

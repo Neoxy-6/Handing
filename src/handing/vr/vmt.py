@@ -1,6 +1,7 @@
 import socket
 import struct
 
+from handing.output.estop import EmergencyStop
 from handing.vr.mapping import VrState
 from handing.vr.pose import ControllerPose
 
@@ -39,16 +40,36 @@ def input_messages(index: int, held: frozenset[str], stick: tuple[float, float])
 class VmtSender:
     """two controllers through the vmt steamvr driver over udp"""
 
-    def __init__(self, host: str = "127.0.0.1", port: int = PORT):
+    def __init__(self, host: str = "127.0.0.1", port: int = PORT, estop: EmergencyStop | None = None):
         self.target = (host, port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._estop = estop
+        self._released = True  # inputs were already let go while stopped
+
+    @property
+    def blocked(self) -> bool:
+        return self._estop is not None and self._estop.stopped
 
     def send(self, poses: dict[str, ControllerPose]) -> None:
-        """every frame, untracked arms resend their last pose so the controller stays put"""
+        """every frame, untracked arms resend their last pose so the controller stays put; stopped freezes them"""
+        if self.blocked:
+            return
+
         for side, (index, enable) in DEVICES.items():
             self.sock.sendto(pose_message(index, enable, poses[side]), self.target)
 
     def send_inputs(self, state: VrState) -> None:
+        """stopped lets go of everything once, then sends nothing"""
+        if self.blocked:
+            if not self._released:
+                self._send_inputs(VrState())
+                self._released = True
+            return
+
+        self._released = False
+        self._send_inputs(state)
+
+    def _send_inputs(self, state: VrState) -> None:
         """head turn goes to the right thumbstick"""
         for side, (index, _) in DEVICES.items():
             stick = (state.turn, 0.0) if side == "right" else (0.0, 0.0)
@@ -57,7 +78,7 @@ class VmtSender:
 
     def close(self) -> None:
         """release everything, then hide both controllers"""
-        self.send_inputs(VrState())
+        self._send_inputs(VrState())
         for index, _ in DEVICES.values():
             self.sock.sendto(osc("/VMT/Room/Unity", index, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0), self.target)
 
